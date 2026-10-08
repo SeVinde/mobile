@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/tokens.dart';
 import '../../../core/api/api_client.dart';
@@ -22,6 +24,26 @@ import 'captcha_screen.dart';
 import 'pickers.dart';
 
 const maxPhotos = 10;
+
+/// Mesajul (în română) pentru o `PlatformException` a selectorului de imagini.
+/// `settings` = permisiune refuzată → utilizatorul o poate activa din Setări.
+({String message, bool settings}) photoAccessError(PlatformException e) => switch (e.code) {
+      'camera_access_denied' => (message: 'Accesul la cameră a fost refuzat. Poți permite accesul din Setări.', settings: true),
+      'photo_access_denied' => (message: 'Accesul la fotografii a fost refuzat. Poți permite accesul din Setări.', settings: true),
+      'no_available_camera' => (message: 'Nu am găsit nicio cameră pe acest dispozitiv.', settings: false),
+      _ => (message: 'Nu am putut accesa fotografiile. Încearcă din nou.', settings: false),
+    };
+
+/// Setările aplicației se pot deschide fără dependențe noi doar pe iOS
+/// (`app-settings:`); pe Android acțiunea „Setări” lipsește.
+bool get canOpenAppSettings => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+Future<void> openAppSettings() async {
+  if (!canOpenAppSettings) return;
+  try {
+    await launchUrl(Uri.parse('app-settings:'));
+  } catch (_) {}
+}
 
 /// O fotografie din formular: locală (de încărcat) sau deja pe server.
 class _Photo {
@@ -80,6 +102,17 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
   int _dragFrom = -1;
 
   bool get _isEdit => widget.editId != null;
+
+  /// Anunț nou cu conținut nesalvat: ieșirea (× sau Back) cere confirmare.
+  bool get _dirty => !_isEdit && (_title.text.isNotEmpty || _desc.text.isNotEmpty || _photos.isNotEmpty);
+
+  /// Setat după confirmarea ieșirii, ca `PopScope` să lase ecranul să se închidă.
+  bool _leaving = false;
+  bool _confirming = false;
+
+  /// Închide tastatura înainte de sheet-uri/navigare; altfel, la revenire,
+  /// focusul rămas pe un câmp o redeschide.
+  void _unfocus() => FocusManager.instance.primaryFocus?.unfocus();
 
   @override
   void initState() {
@@ -183,6 +216,7 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
       return;
     }
     final tk = context.tk;
+    _unfocus();
     final source = await showSvSheet<ImageSource>(
       context,
       title: 'Adaugă fotografii',
@@ -222,8 +256,24 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
       });
       if (picked.length > remaining) showToast(context, 'Am păstrat primele $remaining fotografii (maximum $maxPhotos).');
     } on PlatformException catch (e) {
-      if (mounted) showToast(context, 'Nu am putut accesa fotografiile: ${e.message ?? e.code}', error: true);
+      if (mounted) _showPhotoError(e);
     }
+  }
+
+  void _showPhotoError(PlatformException e) {
+    final err = photoAccessError(e);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) {
+      showToast(context, err.message, error: true);
+      return;
+    }
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(err.message),
+        behavior: SnackBarBehavior.floating,
+        action: err.settings && canOpenAppSettings ? SnackBarAction(label: 'Setări', onPressed: openAppSettings) : null,
+      ));
   }
 
   void _removePhoto(int i) {
@@ -281,6 +331,7 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
   Future<void> _photoMenu(int i) async {
     final tk = context.tk;
     final last = _photos.length - 1;
+    _unfocus();
     final action = await showSvSheet<String>(
       context,
       title: 'Fotografia ${i + 1} din ${_photos.length}',
@@ -487,6 +538,7 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
   }
 
   void _preview() {
+    _unfocus();
     final me = ref.read(authControllerProvider).user;
     final l = Listing(
       id: widget.editId ?? 0,
@@ -515,13 +567,19 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
     context.push('/listing/preview', extra: ListingPreview(l));
   }
 
+  /// × sau Back (hardware / gest): cere confirmare dacă formularul are conținut.
   Future<void> _close() async {
-    final dirty = _title.text.isNotEmpty || _desc.text.isNotEmpty || _photos.isNotEmpty;
-    if (dirty && !_isEdit) {
+    if (_confirming) return;
+    _unfocus();
+    if (_dirty) {
+      _confirming = true;
       final ok = await confirmDialog(context, title: 'Renunți la anunț?', message: 'Modificările nesalvate se vor pierde.', confirm: 'Renunță', danger: true);
+      _confirming = false;
       if (!ok || !mounted) return;
     }
-    if (mounted) context.canPop() ? context.pop() : context.go('/');
+    if (!mounted) return;
+    setState(() => _leaving = true);
+    context.canPop() ? context.pop() : context.go('/');
   }
 
   // ------------------------------------------------------------ UI
@@ -530,79 +588,85 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
   Widget build(BuildContext context) {
     final tk = context.tk;
     final pct = _progress;
-    return Scaffold(
-      backgroundColor: tk.bg,
-      body: Column(children: [
-        Container(
-          padding: EdgeInsets.fromLTRB(4, topInset(context), 4, 0),
-          decoration: BoxDecoration(color: tk.surf, border: Border(bottom: BorderSide(color: tk.line))),
-          child: Column(children: [
-            SizedBox(
-              height: 48,
-              child: Row(children: [
-                Tap(
-                  onTap: _close,
-                  semanticLabel: 'Închide',
-                  child: SizedBox(width: 44, height: 44, child: Center(child: SvgIcon(Ic.close, size: 20, strokeWidth: 2, color: tk.ink))),
-                ),
-                Expanded(
-                  child: Text(_isEdit ? 'Editează anunțul' : 'Anunț nou',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: tk.ink)),
-                ),
-                if (!_isEdit || _status == 'draft')
+    return PopScope(
+      canPop: _leaving || !_dirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
+      child: Scaffold(
+        backgroundColor: tk.bg,
+        body: Column(children: [
+          Container(
+            padding: EdgeInsets.fromLTRB(4, topInset(context), 4, 0),
+            decoration: BoxDecoration(color: tk.surf, border: Border(bottom: BorderSide(color: tk.line))),
+            child: Column(children: [
+              SizedBox(
+                height: 48,
+                child: Row(children: [
                   Tap(
-                    onTap: _savingDraft || _publishing ? null : _saveDraft,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: _savingDraft
-                          ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: tk.acc))
-                          : Text('Salvează ciorna', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: tk.acc)),
+                    onTap: _close,
+                    semanticLabel: 'Închide',
+                    child: SizedBox(width: 44, height: 44, child: Center(child: SvgIcon(Ic.close, size: 20, strokeWidth: 2, color: tk.ink))),
+                  ),
+                  Expanded(
+                    child: Text(_isEdit ? 'Editează anunțul' : 'Anunț nou',
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: tk.ink)),
+                  ),
+                  if (!_isEdit || _status == 'draft')
+                    Tap(
+                      onTap: _savingDraft || _publishing ? null : _saveDraft,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: _savingDraft
+                            ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: tk.acc))
+                            : Text('Salvează ciorna', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: tk.acc)),
+                      ),
+                    ),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+                child: Row(children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: LinearProgressIndicator(value: pct / 100, minHeight: 4, backgroundColor: tk.surf2, color: tk.acc),
                     ),
                   ),
-              ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
-              child: Row(children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
-                    child: LinearProgressIndicator(value: pct / 100, minHeight: 4, backgroundColor: tk.surf2, color: tk.acc),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Text('$pct% completat', style: TextStyle(fontSize: 12, color: tk.mute, fontWeight: FontWeight.w500)),
-              ]),
-            ),
-          ]),
-        ),
-        Expanded(
-          child: _loading
-              ? ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: const [
-                  Section(padding: EdgeInsets.all(16), child: Skeleton(height: 80)),
-                  SizedBox(height: 8),
-                  Section(padding: EdgeInsets.all(16), child: Column(children: [Skeleton(height: 44), SizedBox(height: 12), Skeleton(height: 44)])),
-                ])
-              : _loadError != null
-                  ? Center(child: ErrorView(error: _loadError!, onRetry: _loadExisting))
-                  : _form(context),
-        ),
-        Container(
-          padding: EdgeInsets.fromLTRB(12, 10, 12, bottomPad(context)),
-          decoration: BoxDecoration(color: tk.surf, border: Border(top: BorderSide(color: tk.line))),
-          child: Row(children: [
-            Expanded(child: PillButton(label: 'Previzualizează', kind: PillKind.outline, onTap: _loading ? null : _preview)),
-            const SizedBox(width: 8),
-            Expanded(
-              child: PillButton(
-                label: _isEdit && _status != 'draft' ? 'Salvează' : 'Publică',
-                loading: _publishing,
-                onTap: _loading || _savingDraft ? null : _publish,
+                  const SizedBox(width: 10),
+                  Text('$pct% completat', style: TextStyle(fontSize: 12, color: tk.mute, fontWeight: FontWeight.w500)),
+                ]),
               ),
-            ),
-          ]),
-        ),
-      ]),
+            ]),
+          ),
+          Expanded(
+            child: _loading
+                ? ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: const [
+                    Section(padding: EdgeInsets.all(16), child: Skeleton(height: 80)),
+                    SizedBox(height: 8),
+                    Section(padding: EdgeInsets.all(16), child: Column(children: [Skeleton(height: 44), SizedBox(height: 12), Skeleton(height: 44)])),
+                  ])
+                : _loadError != null
+                    ? Center(child: ErrorView(error: _loadError!, onRetry: _loadExisting))
+                    : _form(context),
+          ),
+          Container(
+            padding: EdgeInsets.fromLTRB(12, 10, 12, bottomPad(context)),
+            decoration: BoxDecoration(color: tk.surf, border: Border(top: BorderSide(color: tk.line))),
+            child: Row(children: [
+              Expanded(child: PillButton(label: 'Previzualizează', kind: PillKind.outline, onTap: _loading ? null : _preview)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: PillButton(
+                  label: _isEdit && _status != 'draft' ? 'Salvează' : 'Publică',
+                  loading: _publishing,
+                  onTap: _loading || _savingDraft ? null : _publish,
+                ),
+              ),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 
@@ -668,6 +732,7 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
             const SizedBox(height: 6),
             Tap(
               onTap: () async {
+                _unfocus();
                 final c = await showCategoryPicker(context);
                 if (c != null) {
                   setState(() {
@@ -779,6 +844,7 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Tap(
             onTap: () async {
+              _unfocus();
               final p = await showPlacePicker(context, _place);
               if (p != null) {
                 setState(() {

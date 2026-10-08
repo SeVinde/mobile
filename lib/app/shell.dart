@@ -25,13 +25,25 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBody: true,
-      body: shell,
-      bottomNavigationBar: SvNavBar(
-        index: shell.currentIndex,
-        onTab: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-        onPublish: () => context.push('/publish'),
+    // Back (Android) de pe un tab secundar revine pe Acasă; doar de pe Acasă
+    // iese din aplicație. Paginile împinse în ramuri se închid înainte (go_router
+    // încearcă întâi navigatorul ramurii).
+    return PopScope(
+      canPop: shell.currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && shell.currentIndex != 0) shell.goBranch(0);
+      },
+      child: Scaffold(
+        extendBody: true,
+        body: shell,
+        bottomNavigationBar: SvNavBar(
+          index: shell.currentIndex,
+          onTab: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+          onPublish: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            context.push('/publish');
+          },
+        ),
       ),
     );
   }

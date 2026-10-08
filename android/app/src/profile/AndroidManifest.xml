@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- HTTP în clar doar în build-urile de dezvoltare (backend local, ex.
+         http://10.0.2.2:8080). Release-ul folosește valoarea implicită (false). -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

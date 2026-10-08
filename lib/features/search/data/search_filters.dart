@@ -179,9 +179,18 @@ class SearchFilters {
       );
 
   /// `CLUJ-NAPOCA, 5 KM` / `TOATĂ ȚARA`.
-  String get locationUpper {
-    if (city == null && !hasGeo) return 'TOATĂ ȚARA';
-    final c = (city ?? 'ZONA SELECTATĂ').toUpperCase();
-    return radiusKm == null ? c : '$c, ${fmtNumber(radiusKm!)} KM';
+  /// „Cluj-Napoca, 5 km” / „Toată țara”.
+  String get locationLabel {
+    if (city == null && !hasGeo) return 'Toată țara';
+    final c = city ?? 'Zona selectată';
+    return radiusKm == null ? c : '$c, ${fmtNumber(radiusKm!)} km';
   }
+
+  String get locationUpper => locationLabel.toUpperCase();
 }
+
+/// Contorul din Rezultate: textul se construiește întreg („21 de rezultate ·
+/// Cluj-Napoca, 5 km”) și abia apoi se trece cu majuscule, ca „de” inserat de
+/// [plural] să nu rămână cu litere mici.
+String resultsSummary(int total, SearchFilters f) =>
+    '${plural(total, 'rezultat', 'rezultate')} · ${f.locationLabel}'.toUpperCase();

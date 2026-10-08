@@ -3,10 +3,13 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app/tokens.dart';
 import '../api/api_exception.dart';
+import '../api/asset_url.dart';
 import '../format/format.dart';
 import 'svg_icon.dart';
 
@@ -14,6 +17,41 @@ const tabular = [FontFeature.tabularFigures()];
 
 /// Înălțimea barei de stare (design: 47 px).
 double topInset(BuildContext c) => MediaQuery.paddingOf(c).top;
+
+/// Fâșie peste zona barei de status, pentru ecranele al căror header derulează
+/// odată cu conținutul (Acasă, Anunț).
+///
+/// Pe Android 15 aplicația rulează forțat edge-to-edge, iar bara de status e
+/// transparentă: fără fâșia asta, conținutul derulat trece pe sub ceas și
+/// iconițe. Se pune ca ultim copil (peste conținut) într-un `Stack` care ocupă
+/// tot ecranul. Pe iOS nu desenează nimic, ca aspectul de acolo să rămână cel
+/// din design.
+///
+/// [opacity] (0–1) permite apariția treptată (ex. peste galeria anunțului).
+class StatusBarScrim extends StatelessWidget {
+  const StatusBarScrim({super.key, required this.color, this.opacity});
+  final Color color;
+  final ValueListenable<double>? opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = topInset(context);
+    final android = Theme.of(context).platform == TargetPlatform.android;
+    if (!android || h <= 0) return const Positioned(top: 0, left: 0, child: SizedBox.shrink());
+    final tk = context.tk;
+    Widget bar(double a) => ColoredBox(color: color.withValues(alpha: color.a * a.clamp(0.0, 1.0)));
+    Widget child = IgnorePointer(
+      child: opacity == null ? bar(1) : ValueListenableBuilder<double>(valueListenable: opacity!, builder: (_, a, _) => bar(a)),
+    );
+    if (opacity == null) {
+      child = AnnotatedRegion<SystemUiOverlayStyle>(
+        value: (tk.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent),
+        child: child,
+      );
+    }
+    return Positioned(top: 0, left: 0, right: 0, height: h, child: child);
+  }
+}
 
 /// Spațiul de jos al barelor de acțiune (design: 28 px pe iPhone cu home indicator).
 double bottomPad(BuildContext c) {
@@ -431,7 +469,7 @@ class Avatar extends StatelessWidget {
       child: url == null || url!.isEmpty
           ? text
           : CachedNetworkImage(
-              imageUrl: url!,
+              imageUrl: resolveAssetUrl(url!),
               width: size,
               height: size,
               fit: BoxFit.cover,
@@ -486,7 +524,7 @@ class ListingPhoto extends StatelessWidget {
           errorBuilder: (_, _, _) => placeholder);
     } else if (url != null && url!.isNotEmpty) {
       child = CachedNetworkImage(
-        imageUrl: url!,
+        imageUrl: resolveAssetUrl(url!),
         fit: BoxFit.cover,
         width: width,
         height: height,
@@ -794,6 +832,9 @@ Future<T?> showSvSheet<T>(
   required Widget Function(BuildContext ctx) builder,
   bool scrollable = true,
 }) {
+  // Altfel, la închiderea sheet-ului focusul revine pe câmpul anterior și
+  // tastatura reapare.
+  FocusManager.instance.primaryFocus?.unfocus();
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,

@@ -53,41 +53,49 @@ class _CategoryPickerState extends ConsumerState<_CategoryPicker> {
             ]),
           ),
         );
-    return SizedBox(
-      height: MediaQuery.sizeOf(context).height * 0.66,
-      child: cats.when(
-        loading: () => const SkeletonList(count: 5, thumb: Size(34, 34)),
-        error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(categoriesProvider)),
-        data: (roots) {
-          final root = _root;
-          if (root == null) {
+    // Back (Android) la nivelul subcategoriei revine la categoriile rădăcină
+    // în loc să închidă sheet-ul.
+    return PopScope(
+      canPop: _root == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _root != null) setState(() => _root = null);
+      },
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.66,
+        child: cats.when(
+          loading: () => const SkeletonList(count: 5, thumb: Size(34, 34)),
+          error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(categoriesProvider)),
+          data: (roots) {
+            final root = _root;
+            if (root == null) {
+              return ListView(children: [
+                for (final c in roots)
+                  row(c.name,
+                      icon: [categoryIconPath(c.name, c.icon)],
+                      chevron: c.children.isNotEmpty,
+                      onTap: () => c.children.isEmpty
+                          ? Navigator.of(context).pop(PickedCategory(c.id, c.name))
+                          : setState(() => _root = c)),
+              ]);
+            }
             return ListView(children: [
-              for (final c in roots)
-                row(c.name,
-                    icon: [categoryIconPath(c.name, c.icon)],
-                    chevron: c.children.isNotEmpty,
-                    onTap: () => c.children.isEmpty
-                        ? Navigator.of(context).pop(PickedCategory(c.id, c.name))
-                        : setState(() => _root = c)),
-            ]);
-          }
-          return ListView(children: [
-            Tap(
-              onTap: () => setState(() => _root = null),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(children: [
-                  SvgIcon(Ic.back, size: 16, strokeWidth: 2, color: tk.acc),
-                  const SizedBox(width: 6),
-                  Text(root.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: tk.acc)),
-                ]),
+              Tap(
+                onTap: () => setState(() => _root = null),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(children: [
+                    SvgIcon(Ic.back, size: 16, strokeWidth: 2, color: tk.acc),
+                    const SizedBox(width: 6),
+                    Text(root.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: tk.acc)),
+                  ]),
+                ),
               ),
-            ),
-            for (final c in root.children)
-              row(c.name, onTap: () => Navigator.of(context).pop(PickedCategory(c.id, '${root.name} › ${c.name}'))),
-            row('Altele din ${root.name}', onTap: () => Navigator.of(context).pop(PickedCategory(root.id, root.name))),
-          ]);
-        },
+              for (final c in root.children)
+                row(c.name, onTap: () => Navigator.of(context).pop(PickedCategory(c.id, '${root.name} › ${c.name}'))),
+              row('Altele din ${root.name}', onTap: () => Navigator.of(context).pop(PickedCategory(root.id, root.name))),
+            ]);
+          },
+        ),
       ),
     );
   }

@@ -7,7 +7,6 @@ import 'package:latlong2/latlong.dart';
 import '../../../app/tokens.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/auth/auth_guard.dart';
-import '../../../core/format/format.dart';
 import '../../../core/location/location_controller.dart';
 import '../../../core/map/map_widgets.dart';
 import '../../../core/models/models.dart';
@@ -160,7 +159,15 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
     _load();
   }
 
+  /// Deschide anunțul; închidem întâi tastatura, altfel la revenire focusul
+  /// readuce tastatura peste rezultate.
+  void _openListing(int id) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    context.push('/listing/$id');
+  }
+
   Future<void> _openFilters() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final res = await showFilterSheet(context, _f);
     if (res != null && mounted) _apply(res.copyWith(q: _q.text));
   }
@@ -308,7 +315,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
             child: Row(children: [
               Expanded(
                 child: Text(
-                  _loading ? 'SE CAUTĂ…' : '${plural(_total, 'REZULTAT', 'REZULTATE')} · ${_f.locationUpper}',
+                  _loading ? 'SE CAUTĂ…' : resultsSummary(_total, _f),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: tk.mute, fontWeight: FontWeight.w500),
@@ -366,7 +373,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: gridRow(ctx, r * 2, _items.length, (c, i) {
                         final l = _items[i];
-                        return ListingGridCard(listing: l, compact: true, onTap: () => context.push('/listing/${l.id}'));
+                        return ListingGridCard(listing: l, compact: true, onTap: () => _openListing(l.id));
                       }, 8),
                     );
                   },
@@ -389,7 +396,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                       return ListingRow(
                         listing: l,
                         favorite: watchIsFav(ref, l),
-                        onTap: () => context.push('/listing/${l.id}'),
+                        onTap: () => _openListing(l.id),
                         onToggleFav: () => toggleFav(context, ref, l),
                       );
                     },
@@ -491,7 +498,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
             right: 12,
             bottom: 16 + MediaQuery.paddingOf(context).bottom,
             child: Tap(
-              onTap: () => context.push('/listing/${sel.id}'),
+              onTap: () => _openListing(sel.id),
               child: Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
@@ -628,6 +635,7 @@ class _ViewToggle extends StatelessWidget {
 
 /// Folosit de alte ecrane pentru a deschide Rezultate cu filtre.
 void openResults(BuildContext context, SearchFilters f, {String? view}) {
+  FocusManager.instance.primaryFocus?.unfocus();
   final params = {...f.toRouteParams(), 'view': ?view};
   context.push(Uri(path: '/results', queryParameters: params.isEmpty ? null : params).toString());
 }

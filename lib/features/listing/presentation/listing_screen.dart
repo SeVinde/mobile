@@ -98,6 +98,24 @@ class _ListingViewState extends ConsumerState<_ListingView> {
   int _page = 0;
   bool _busy = false;
 
+  /// Opacitatea fâșiei de sub bara de status (0 cât timp se vede galeria).
+  final _scrim = ValueNotifier<double>(0);
+
+  /// Înălțimea galeriei din capul paginii.
+  static const _galleryHeight = 300.0;
+
+  void _updateScrim(double offset) {
+    const fade = 48.0;
+    final end = _galleryHeight - topInset(context);
+    _scrim.value = ((offset - (end - fade)) / fade).clamp(0.0, 1.0);
+  }
+
+  @override
+  void dispose() {
+    _scrim.dispose();
+    super.dispose();
+  }
+
   Listing get l => widget.listing;
 
   bool get _isMine {
@@ -234,226 +252,235 @@ class _ListingViewState extends ConsumerState<_ListingView> {
     return Scaffold(
       backgroundColor: tk.bg,
       body: Stack(children: [
-        RefreshIndicator(
-          color: tk.acc,
-          onRefresh: () async {
-            if (!widget.preview) await ref.refresh(listingProvider(l.id).future).catchError((_) => l);
+        NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            if (n.depth == 0 && n.metrics.axis == Axis.vertical) _updateScrim(n.metrics.pixels);
+            return false;
           },
-          child: ListView(
-            padding: EdgeInsets.only(bottom: 96 + MediaQuery.paddingOf(context).bottom),
-            children: [
-              // Galerie
-              SizedBox(
-                height: 300,
-                child: Stack(children: [
-                  Positioned.fill(
-                    child: images.isEmpty
-                        ? ListingPhoto(seed: l.id, label: null)
-                        : PageView.builder(
-                            itemCount: images.length,
-                            onPageChanged: (i) => setState(() => _page = i),
-                            itemBuilder: (_, i) => GestureDetector(
-                              onTap: () => _openGallery(context, images, i),
-                              child: ListingPhoto(url: images[i].url, localPath: images[i].localPath, seed: l.id + i),
+          child: RefreshIndicator(
+            color: tk.acc,
+            onRefresh: () async {
+              if (!widget.preview) await ref.refresh(listingProvider(l.id).future).catchError((_) => l);
+            },
+            child: ListView(
+              padding: EdgeInsets.only(bottom: 96 + MediaQuery.paddingOf(context).bottom),
+              children: [
+                // Galerie
+                SizedBox(
+                  height: _galleryHeight,
+                  child: Stack(children: [
+                    Positioned.fill(
+                      child: images.isEmpty
+                          ? ListingPhoto(seed: l.id, label: null)
+                          : PageView.builder(
+                              itemCount: images.length,
+                              onPageChanged: (i) => setState(() => _page = i),
+                              itemBuilder: (_, i) => GestureDetector(
+                                onTap: () => _openGallery(context, images, i),
+                                child: ListingPhoto(url: images[i].url, localPath: images[i].localPath, seed: l.id + i),
+                              ),
                             ),
-                          ),
-                  ),
-                  if (images.isEmpty)
-                    Positioned(
-                      left: 16,
-                      bottom: 14,
-                      child: Text('foto · fără imagini', style: TextStyle(fontFamily: tk.monoFontFamily, fontSize: 11, color: tk.mute)),
                     ),
-                  Positioned(
-                    top: topInset(context) + 3,
-                    left: 12,
-                    right: 12,
-                    child: Row(children: [
-                      _RoundBtn(icon: Ic.back, size: 20, stroke: 2, label: 'Înapoi', onTap: () => context.canPop() ? context.pop() : context.go('/')),
-                      const Spacer(),
-                      if (!widget.preview) ...[
-                        _RoundBtn(icon: Ic.share, size: 18, label: 'Distribuie', onTap: _share),
-                        const SizedBox(width: 8),
-                        _RoundBtn(
-                          icon: Ic.heart,
-                          size: 18,
-                          stroke: 2,
-                          fill: fav,
-                          color: fav ? tk.acc : tk.mute,
-                          label: fav ? 'Elimină din salvate' : 'Salvează',
-                          onTap: () => toggleFav(context, ref, l),
-                        ),
-                      ],
-                    ]),
-                  ),
-                  if (images.isNotEmpty)
+                    if (images.isEmpty)
+                      Positioned(
+                        left: 16,
+                        bottom: 14,
+                        child: Text('foto · fără imagini', style: TextStyle(fontFamily: tk.monoFontFamily, fontSize: 11, color: tk.mute)),
+                      ),
                     Positioned(
+                      top: topInset(context) + 3,
+                      left: 12,
                       right: 12,
-                      bottom: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(color: tk.photoBadgeBg, borderRadius: BorderRadius.circular(8)),
-                        child: Text('${_page + 1} / ${images.length}',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: tk.photoBadgeFg)),
-                      ),
-                    ),
-                ]),
-              ),
-              // Preț, titlu, locație
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                decoration: BoxDecoration(color: tk.surf, border: Border(bottom: BorderSide(color: tk.line))),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (l.status != 'active' && !widget.preview) ...[
-                    ListingStatusTag(l.status),
-                    const SizedBox(height: 6),
-                  ],
-                  Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
-                    Text(priceLabelOf(l),
-                        style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, fontFeatures: tabular, letterSpacing: -1, color: tk.ink)),
-                    if (l.acceptsOffers)
-                      Tag('Acceptă oferte', fontSize: 12, radius: 8, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2)),
-                  ]),
-                  const SizedBox(height: 6),
-                  Text(l.title, style: TextStyle(fontSize: 17, height: 1.35, fontWeight: FontWeight.w500, color: tk.ink)),
-                  const SizedBox(height: 6),
-                  Row(children: [
-                    SvgIcon(Ic.pin, size: 14, color: tk.mute),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        [where, if (l.distanceKm != null) fmtKm(l.distanceKm!)].where((s) => s.isNotEmpty).join(' · '),
-                        style: TextStyle(fontSize: 13, color: tk.mute),
-                      ),
-                    ),
-                  ]),
-                  const SizedBox(height: 6),
-                  Text(
-                    [
-                      if (l.when != null) 'Publicat ${relativeTime(l.when!)}',
-                      if (!widget.preview) '${fmtNumber(l.viewsCount)} vizualizări',
-                    ].join(' · '),
-                    style: TextStyle(fontSize: 12, color: tk.mute),
-                  ),
-                ]),
-              ),
-              const SizedBox(height: 8),
-              // Specificații
-              Section(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                    child: Text('Specificații', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: tk.ink)),
-                  ),
-                  for (final s in [...l.specs, ListingSpec(key: 'Stare', value: l.conditionLabel)])
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      decoration: BoxDecoration(border: Border(top: BorderSide(color: tk.line))),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(s.key, style: TextStyle(fontSize: 14, color: tk.mute)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(s.value, textAlign: TextAlign.right, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: tk.ink)),
-                        ),
-                      ]),
-                    ),
-                  if (l.category != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      decoration: BoxDecoration(border: Border(top: BorderSide(color: tk.line))),
                       child: Row(children: [
-                        Text('Categorie', style: TextStyle(fontSize: 14, color: tk.mute)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(l.category!.name,
-                              textAlign: TextAlign.right, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: tk.ink)),
-                        ),
+                        _RoundBtn(icon: Ic.back, size: 20, stroke: 2, label: 'Înapoi', onTap: () => context.canPop() ? context.pop() : context.go('/')),
+                        const Spacer(),
+                        if (!widget.preview) ...[
+                          _RoundBtn(icon: Ic.share, size: 18, label: 'Distribuie', onTap: _share),
+                          const SizedBox(width: 8),
+                          _RoundBtn(
+                            icon: Ic.heart,
+                            size: 18,
+                            stroke: 2,
+                            fill: fav,
+                            color: fav ? tk.acc : tk.mute,
+                            label: fav ? 'Elimină din salvate' : 'Salvează',
+                            onTap: () => toggleFav(context, ref, l),
+                          ),
+                        ],
                       ]),
                     ),
-                ]),
-              ),
-              const SizedBox(height: 8),
-              // Descriere
-              Section(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Descriere', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: tk.ink)),
-                  const SizedBox(height: 6),
-                  Text(l.description, style: TextStyle(fontSize: 14, height: 1.55, color: tk.ink)),
-                ]),
-              ),
-              const SizedBox(height: 8),
-              // Vânzător
-              if (seller != null) ...[
-                Section(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Text('Vânzător', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: tk.ink)),
-                    const SizedBox(height: 12),
+                    if (images.isNotEmpty)
+                      Positioned(
+                        right: 12,
+                        bottom: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: tk.photoBadgeBg, borderRadius: BorderRadius.circular(8)),
+                          child: Text('${_page + 1} / ${images.length}',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: tk.photoBadgeFg)),
+                        ),
+                      ),
+                  ]),
+                ),
+                // Preț, titlu, locație
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  decoration: BoxDecoration(color: tk.surf, border: Border(bottom: BorderSide(color: tk.line))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (l.status != 'active' && !widget.preview) ...[
+                      ListingStatusTag(l.status),
+                      const SizedBox(height: 6),
+                    ],
+                    Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
+                      Text(priceLabelOf(l),
+                          style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, fontFeatures: tabular, letterSpacing: -1, color: tk.ink)),
+                      if (l.acceptsOffers)
+                        Tag('Acceptă oferte', fontSize: 12, radius: 8, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2)),
+                    ]),
+                    const SizedBox(height: 6),
+                    Text(l.title, style: TextStyle(fontSize: 17, height: 1.35, fontWeight: FontWeight.w500, color: tk.ink)),
+                    const SizedBox(height: 6),
                     Row(children: [
-                      Avatar(name: seller.name, url: seller.avatarUrl, size: 44),
-                      const SizedBox(width: 12),
+                      SvgIcon(Ic.pin, size: 14, color: tk.mute),
+                      const SizedBox(width: 6),
                       Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(seller.name, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: tk.ink)),
-                          const SizedBox(height: 2),
-                          VerifiedLine(user: seller),
-                        ]),
+                        child: Text(
+                          [where, if (l.distanceKm != null) fmtKm(l.distanceKm!)].where((s) => s.isNotEmpty).join(' · '),
+                          style: TextStyle(fontSize: 13, color: tk.mute),
+                        ),
                       ),
                     ]),
-                    const SizedBox(height: 12),
-                    StatGrid(cells: [
-                      ('★ ${seller.stats.reviewsCount == 0 ? '–' : fmtDecimal(seller.stats.rating)}', '${seller.stats.reviewsCount} evaluări'),
-                      ('${seller.stats.sold}', seller.stats.sold == 1 ? 'vânzare' : 'vânzări'),
-                      (resp.short, 'timp răspuns'),
-                    ]),
-                    const SizedBox(height: 12),
-                    Tap(
-                      onTap: widget.preview ? null : () => context.push('/seller/${seller.id}'),
-                      child: Container(
-                        height: 40,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: tk.line)),
-                        child: Text('Vezi profilul și alte anunțuri', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: tk.ink)),
-                      ),
+                    const SizedBox(height: 6),
+                    Text(
+                      [
+                        if (l.when != null) 'Publicat ${relativeTime(l.when!)}',
+                        if (!widget.preview) '${fmtNumber(l.viewsCount)} vizualizări',
+                      ].join(' · '),
+                      style: TextStyle(fontSize: 12, color: tk.mute),
                     ),
                   ]),
                 ),
                 const SizedBox(height: 8),
-              ],
-              // Locație
-              Section(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Text('Locație', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: tk.ink)),
-                    Text('zonă aproximativă', style: TextStyle(fontSize: 12, color: tk.mute)),
-                  ]),
-                  const SizedBox(height: 10),
-                  ApproxAreaMap(lat: l.lat, lng: l.lng, label: where),
-                ]),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  Flexible(
-                    child: Text('ID ${l.ref.isEmpty ? 'SV-${l.id}' : l.ref}',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: tk.monoFontFamily, fontSize: 12, color: tk.mute)),
-                  ),
-                  if (!mine && !widget.preview) const SizedBox(width: 12),
-                  if (!mine && !widget.preview)
-                    Tap(
-                      onTap: () {
-                        if (requireAuth(context, ref)) showReportSheet(context, l.id);
-                      },
-                      child: Text('Raportează anunțul',
-                          style: TextStyle(fontSize: 12, color: tk.mute, decoration: TextDecoration.underline, decorationColor: tk.mute)),
+                // Specificații
+                Section(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      child: Text('Specificații', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: tk.ink)),
                     ),
-                ]),
-              ),
-            ],
+                    for (final s in [...l.specs, ListingSpec(key: 'Stare', value: l.conditionLabel)])
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        decoration: BoxDecoration(border: Border(top: BorderSide(color: tk.line))),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(s.key, style: TextStyle(fontSize: 14, color: tk.mute)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(s.value, textAlign: TextAlign.right, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: tk.ink)),
+                          ),
+                        ]),
+                      ),
+                    if (l.category != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        decoration: BoxDecoration(border: Border(top: BorderSide(color: tk.line))),
+                        child: Row(children: [
+                          Text('Categorie', style: TextStyle(fontSize: 14, color: tk.mute)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(l.category!.name,
+                                textAlign: TextAlign.right, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: tk.ink)),
+                          ),
+                        ]),
+                      ),
+                  ]),
+                ),
+                const SizedBox(height: 8),
+                // Descriere
+                Section(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Descriere', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: tk.ink)),
+                    const SizedBox(height: 6),
+                    Text(l.description, style: TextStyle(fontSize: 14, height: 1.55, color: tk.ink)),
+                  ]),
+                ),
+                const SizedBox(height: 8),
+                // Vânzător
+                if (seller != null) ...[
+                  Section(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text('Vânzător', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: tk.ink)),
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        Avatar(name: seller.name, url: seller.avatarUrl, size: 44),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(seller.name, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: tk.ink)),
+                            const SizedBox(height: 2),
+                            VerifiedLine(user: seller),
+                          ]),
+                        ),
+                      ]),
+                      const SizedBox(height: 12),
+                      StatGrid(cells: [
+                        ('★ ${seller.stats.reviewsCount == 0 ? '–' : fmtDecimal(seller.stats.rating)}', '${seller.stats.reviewsCount} evaluări'),
+                        ('${seller.stats.sold}', seller.stats.sold == 1 ? 'vânzare' : 'vânzări'),
+                        (resp.short, 'timp răspuns'),
+                      ]),
+                      const SizedBox(height: 12),
+                      Tap(
+                        onTap: widget.preview ? null : () => context.push('/seller/${seller.id}'),
+                        child: Container(
+                          height: 40,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: tk.line)),
+                          child: Text('Vezi profilul și alte anunțuri', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: tk.ink)),
+                        ),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                // Locație
+                Section(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      Text('Locație', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: tk.ink)),
+                      Text('zonă aproximativă', style: TextStyle(fontSize: 12, color: tk.mute)),
+                    ]),
+                    const SizedBox(height: 10),
+                    ApproxAreaMap(lat: l.lat, lng: l.lng, label: where),
+                  ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Flexible(
+                      child: Text('ID ${l.ref.isEmpty ? 'SV-${l.id}' : l.ref}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: tk.monoFontFamily, fontSize: 12, color: tk.mute)),
+                    ),
+                    if (!mine && !widget.preview) const SizedBox(width: 12),
+                    if (!mine && !widget.preview)
+                      Tap(
+                        onTap: () {
+                          if (requireAuth(context, ref)) showReportSheet(context, l.id);
+                        },
+                        child: Text('Raportează anunțul',
+                            style: TextStyle(fontSize: 12, color: tk.mute, decoration: TextDecoration.underline, decorationColor: tk.mute)),
+                      ),
+                  ]),
+                ),
+              ],
+            ),
           ),
         ),
+        // Android edge-to-edge: după ce galeria iese din ecran, zona de status
+        // primește fundal (pe iOS nu se desenează nimic).
+        StatusBarScrim(color: tk.surf, opacity: _scrim),
         Positioned(left: 0, right: 0, bottom: 0, child: _bottomBar(context, mine)),
       ]),
     );

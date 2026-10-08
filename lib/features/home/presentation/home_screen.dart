@@ -76,187 +76,191 @@ class HomeScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      body: RefreshIndicator(
-        color: tk.acc,
-        edgeOffset: topInset(context),
-        onRefresh: () => _refresh(ref),
-        child: ListView(
-          padding: EdgeInsets.only(bottom: navBarClearance(context)),
-          children: [
-            // Antet: logo, oraș/rază, clopoțel; căutare pastilă.
-            Container(
-              color: tk.bg,
-              padding: EdgeInsets.fromLTRB(16, topInset(context) + 3, 16, 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(children: [
-                    const SeVindeLogo(),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: Tap(
-                          onTap: () async {
-                            final p = await showLocationSheet(context, loc);
-                            if (p != null) await ref.read(locationControllerProvider.notifier).set(p);
-                          },
-                          semanticLabel: 'Schimbă locația',
-                          child: Container(
-                            height: 36,
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              SvgIcon(Ic.pin, size: 16, color: tk.ink),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(loc.label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: tk.ink)),
-                              ),
-                              const SizedBox(width: 6),
-                              SvgIcon(Ic.chevronDown, size: 12, strokeWidth: 2.2, color: tk.ink),
-                            ]),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Tap(
-                      onTap: goSearches,
-                      semanticLabel: 'Căutări salvate',
-                      child: SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: Stack(children: [
-                          Center(child: SvgIcon(Ic.bell, size: 22, strokeWidth: 1.7, color: tk.ink)),
-                          if (bellCount > 0)
-                            Positioned(
-                              top: 5,
-                              right: 4,
-                              child: Container(
-                                constraints: const BoxConstraints(minWidth: 16),
-                                height: 16,
-                                padding: const EdgeInsets.symmetric(horizontal: 4),
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(color: tk.acc, borderRadius: BorderRadius.circular(14)),
-                                child: Text('$bellCount', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: tk.accInk)),
-                              ),
+      body: Stack(children: [
+        RefreshIndicator(
+          color: tk.acc,
+          edgeOffset: topInset(context),
+          onRefresh: () => _refresh(ref),
+          child: ListView(
+            padding: EdgeInsets.only(bottom: navBarClearance(context)),
+            children: [
+              // Antet: logo, oraș/rază, clopoțel; căutare pastilă.
+              Container(
+                color: tk.bg,
+                padding: EdgeInsets.fromLTRB(16, topInset(context) + 3, 16, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(children: [
+                      const SeVindeLogo(),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Tap(
+                            onTap: () async {
+                              final p = await showLocationSheet(context, loc);
+                              if (p != null) await ref.read(locationControllerProvider.notifier).set(p);
+                            },
+                            semanticLabel: 'Schimbă locația',
+                            child: Container(
+                              height: 36,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                SvgIcon(Ic.pin, size: 16, color: tk.ink),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(loc.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: tk.ink)),
+                                ),
+                                const SizedBox(width: 6),
+                                SvgIcon(Ic.chevronDown, size: 12, strokeWidth: 2.2, color: tk.ink),
+                              ]),
                             ),
-                        ]),
-                      ),
-                    ),
-                  ]),
-                  const SizedBox(height: 12),
-                  Tap(
-                    onTap: () => _openResults(context, const SearchFilters(), extra: {'focus': '1'}),
-                    child: Container(
-                      height: 50,
-                      padding: const EdgeInsets.fromLTRB(16, 0, 6, 0),
-                      decoration: BoxDecoration(
-                        color: tk.surf,
-                        borderRadius: BorderRadius.circular(25),
-                        border: Border.all(color: tk.line),
-                        boxShadow: tk.searchShadow,
-                      ),
-                      child: Row(children: [
-                        SvgIcon(Ic.search, size: 18, color: tk.mute),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            total == null ? 'Caută anunțuri' : 'Caută în ${plural(total, 'anunț', 'anunțuri')}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 15, color: tk.mute),
                           ),
                         ),
-                        Tap(
-                          onTap: () => _openResults(context, const SearchFilters(), extra: {'filters': '1'}),
-                          semanticLabel: 'Filtre',
-                          child: Container(
-                            width: 38,
-                            height: 38,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(color: tk.acc, shape: BoxShape.circle),
-                            child: SvgIcon(Ic.sliders, size: 16, color: tk.accInk),
-                          ),
+                      ),
+                      const SizedBox(width: 4),
+                      Tap(
+                        onTap: goSearches,
+                        semanticLabel: 'Căutări salvate',
+                        child: SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: Stack(children: [
+                            Center(child: SvgIcon(Ic.bell, size: 22, strokeWidth: 1.7, color: tk.ink)),
+                            if (bellCount > 0)
+                              Positioned(
+                                top: 5,
+                                right: 4,
+                                child: Container(
+                                  constraints: const BoxConstraints(minWidth: 16),
+                                  height: 16,
+                                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(color: tk.acc, borderRadius: BorderRadius.circular(14)),
+                                  child: Text('$bellCount', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: tk.accInk)),
+                                ),
+                              ),
+                          ]),
                         ),
-                      ]),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            _CategoriesCard(onOpen: (c) => _openResults(context, SearchFilters(categoryId: c.id, categoryName: c.name))),
-            if (loggedIn && withNew.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Section(
-                child: Column(children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                    child: SectionHeader('Căutări salvate', action: 'Toate (${searches.length})', onAction: goSearches),
-                  ),
-                  for (final s in withNew.take(3))
+                      ),
+                    ]),
+                    const SizedBox(height: 12),
                     Tap(
-                      onTap: () {
-                        ref.read(savedSearchesRepositoryProvider).markSeen(s.id).then((_) => ref.invalidate(savedSearchesProvider)).ignore();
-                        _openResults(context, SearchFilters.fromSaved(s));
-                      },
+                      onTap: () => _openResults(context, const SearchFilters(), extra: {'focus': '1'}),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                        decoration: BoxDecoration(border: Border(top: BorderSide(color: tk.line))),
+                        height: 50,
+                        padding: const EdgeInsets.fromLTRB(16, 0, 6, 0),
+                        decoration: BoxDecoration(
+                          color: tk.surf,
+                          borderRadius: BorderRadius.circular(25),
+                          border: Border.all(color: tk.line),
+                          boxShadow: tk.searchShadow,
+                        ),
                         child: Row(children: [
-                          SvgIcon(Ic.bell, size: 18, strokeWidth: 1.7, color: tk.mute),
-                          const SizedBox(width: 12),
+                          SvgIcon(Ic.search, size: 18, color: tk.mute),
+                          const SizedBox(width: 10),
                           Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(s.query.isEmpty ? 'Toate anunțurile' : s.query,
-                                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: tk.ink)),
-                              const SizedBox(height: 1),
-                              Text(s.filtersLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: tk.mute)),
-                            ]),
+                            child: Text(
+                              total == null ? 'Caută anunțuri' : 'Caută în ${plural(total, 'anunț', 'anunțuri')}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 15, color: tk.mute),
+                            ),
                           ),
-                          const SizedBox(width: 12),
-                          Tag(s.newCount == 1 ? '1 nou' : '${s.newCount} noi',
-                              bg: tk.okSoft, fg: tk.ok, fontSize: 12, radius: 8, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2)),
+                          Tap(
+                            onTap: () => _openResults(context, const SearchFilters(), extra: {'filters': '1'}),
+                            semanticLabel: 'Filtre',
+                            child: Container(
+                              width: 38,
+                              height: 38,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(color: tk.acc, shape: BoxShape.circle),
+                              child: SvgIcon(Ic.sliders, size: 16, color: tk.accInk),
+                            ),
+                          ),
                         ]),
                       ),
                     ),
-                ]),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              _CategoriesCard(onOpen: (c) => _openResults(context, SearchFilters(categoryId: c.id, categoryName: c.name))),
+              if (loggedIn && withNew.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Section(
+                  child: Column(children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      child: SectionHeader('Căutări salvate', action: 'Toate (${searches.length})', onAction: goSearches),
+                    ),
+                    for (final s in withNew.take(3))
+                      Tap(
+                        onTap: () {
+                          ref.read(savedSearchesRepositoryProvider).markSeen(s.id).then((_) => ref.invalidate(savedSearchesProvider)).ignore();
+                          _openResults(context, SearchFilters.fromSaved(s));
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          decoration: BoxDecoration(border: Border(top: BorderSide(color: tk.line))),
+                          child: Row(children: [
+                            SvgIcon(Ic.bell, size: 18, strokeWidth: 1.7, color: tk.mute),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(s.query.isEmpty ? 'Toate anunțurile' : s.query,
+                                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: tk.ink)),
+                                const SizedBox(height: 1),
+                                Text(s.filtersLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: tk.mute)),
+                              ]),
+                            ),
+                            const SizedBox(width: 12),
+                            Tag(s.newCount == 1 ? '1 nou' : '${s.newCount} noi',
+                                bg: tk.okSoft, fg: tk.ok, fontSize: 12, radius: 8, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2)),
+                          ]),
+                        ),
+                      ),
+                  ]),
+                ),
+              ],
+              const SizedBox(height: 12),
+              _NearbyCard(loc: loc, onOpenMap: () => _openResults(context, const SearchFilters(sort: 'nearest'), extra: {'view': 'map'})),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                decoration: BoxDecoration(color: tk.surf, border: Border(top: BorderSide(color: tk.line))),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SectionHeader('Recomandate pentru tine',
+                        action: 'Vezi tot', onAction: () => _openResults(context, const SearchFilters(sort: 'popular'))),
+                    const SizedBox(height: 10),
+                    rec.when(
+                      loading: () => const SkeletonGrid(),
+                      error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(recommendedProvider)),
+                      data: (page) => page.items.isEmpty
+                          ? EmptyView(
+                              icon: Ic.listings,
+                              title: 'Încă nu sunt anunțuri',
+                              subtitle: 'Fii primul care publică un anunț.',
+                              action: 'Publică un anunț',
+                              onAction: () => context.push('/publish'),
+                            )
+                          : _ListingGrid(items: page.items),
+                    ),
+                  ],
+                ),
               ),
             ],
-            const SizedBox(height: 12),
-            _NearbyCard(loc: loc, onOpenMap: () => _openResults(context, const SearchFilters(sort: 'nearest'), extra: {'view': 'map'})),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              decoration: BoxDecoration(color: tk.surf, border: Border(top: BorderSide(color: tk.line))),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SectionHeader('Recomandate pentru tine',
-                      action: 'Vezi tot', onAction: () => _openResults(context, const SearchFilters(sort: 'popular'))),
-                  const SizedBox(height: 10),
-                  rec.when(
-                    loading: () => const SkeletonGrid(),
-                    error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(recommendedProvider)),
-                    data: (page) => page.items.isEmpty
-                        ? EmptyView(
-                            icon: Ic.listings,
-                            title: 'Încă nu sunt anunțuri',
-                            subtitle: 'Fii primul care publică un anunț.',
-                            action: 'Publică un anunț',
-                            onAction: () => context.push('/publish'),
-                          )
-                        : _ListingGrid(items: page.items),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
+        // Android edge-to-edge: header-ul derulează, deci acoperim zona de status.
+        StatusBarScrim(color: tk.bg),
+      ]),
     );
   }
 }
