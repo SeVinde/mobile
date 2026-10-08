@@ -82,10 +82,13 @@ class SvNavBar extends ConsumerWidget {
                             constraints: const BoxConstraints(minWidth: 16),
                             height: 16,
                             padding: const EdgeInsets.symmetric(horizontal: 4),
-                            alignment: Alignment.center,
                             decoration: BoxDecoration(color: tk.danger, borderRadius: BorderRadius.circular(14)),
-                            child: Text(badge > 99 ? '99+' : '$badge',
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: tk.onDanger)),
+                            // widthFactor: 1 – altfel `alignment` întinde pastila pe toată lățimea.
+                            child: Center(
+                              widthFactor: 1,
+                              child: Text(badge > 99 ? '99+' : '$badge',
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: tk.onDanger)),
+                            ),
                           ),
                         ),
                       ),

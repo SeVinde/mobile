@@ -38,6 +38,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
   Object? _error;
   bool _sending = false;
   bool _polling = false;
+  bool _hasOlder = false;
+  bool _loadingOlder = false;
   Timer? _timer;
   AppLifecycleState _life = AppLifecycleState.resumed;
   final _draft = TextEditingController();
@@ -84,11 +86,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
       _error = null;
     });
     try {
-      final results = await Future.wait([_repo.get(widget.id), _repo.messages(widget.id)]);
+      final results = await Future.wait([_repo.get(widget.id), _repo.messagePage(widget.id)]);
       if (!mounted) return;
+      final page = results[1] as ({List<Message> items, bool hasMore});
       setState(() {
         _conv = results[0] as Conversation;
-        _msgs = applyCounterRule(_sorted(results[1] as List<Message>));
+        _msgs = applyCounterRule(_sorted(page.items));
+        _hasOlder = page.hasMore;
         _loading = false;
       });
       _markRead();
@@ -101,6 +105,25 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
         _error = e;
         _loading = false;
       });
+    }
+  }
+
+  /// Mesajele mai vechi (`before_id` = primul mesaj încărcat).
+  Future<void> _loadOlder() async {
+    if (_loadingOlder || _msgs.isEmpty) return;
+    setState(() => _loadingOlder = true);
+    try {
+      final page = await _repo.messagePage(widget.id, beforeId: _msgs.first.id);
+      if (!mounted) return;
+      setState(() {
+        final known = {for (final m in _msgs) m.id};
+        _msgs = _sorted([...page.items.where((m) => !known.contains(m.id)), ..._msgs]);
+        _hasOlder = page.hasMore;
+      });
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _loadingOlder = false);
     }
   }
 
@@ -120,7 +143,18 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
       if (!mounted) return;
       final fresh = (results[0] as List<Message>).where((m) => !_msgs.any((x) => x.id == m.id)).toList();
       final conv = results[1] as Conversation;
+      // Ofertele mele/ale celuilalt încă „pending” local pot fi fost refuzate/acceptate
+      // între timp (mesajul de sistem e nou, oferta e veche): reîncărcăm statusurile reale.
+      Map<int, Offer> updated = const {};
+      if (fresh.isNotEmpty && _msgs.any((m) => m.isOffer && m.offer!.isPending)) {
+        final latest = await _repo.messages(widget.id);
+        updated = {for (final m in latest) if (m.offer != null) m.offer!.id: m.offer!};
+      }
+      if (!mounted) return;
       setState(() {
+        if (updated.isNotEmpty) {
+          _msgs = [for (final m in _msgs) (m.offer != null && updated[m.offer!.id] != null) ? m.withOffer(updated[m.offer!.id]!) : m];
+        }
         _conv = conv;
         if (fresh.isNotEmpty) _msgs = applyCounterRule(_sorted([..._msgs, ...fresh]));
         _patchOffer(conv.lastOffer);
@@ -159,7 +193,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
   Future<void> _makeOffer() async {
     final c = _conv;
     if (c == null) return;
-    final amount = await showOfferSheet(context, askPrice: c.listing.price, currency: c.listing.currency);
+    final amount = await showOfferSheet(context, askPrice: c.listing.price, currency: c.listing.currency, toSeller: !c.isSeller);
     if (amount == null || !mounted) return;
     try {
       await _repo.makeOffer(c.id, amount);
@@ -180,6 +214,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
         askPrice: o.amount,
         currency: o.currency,
         start: _conv == null ? null : ((o.amount + _conv!.listing.price) / 2 / 10).round() * 10.0,
+        toSeller: !(_conv?.isSeller ?? false),
       );
       if (amount == null) return;
     }
@@ -230,7 +265,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
             item('Marchează vândut', Ic.tag, () async {
               if (await markListingSold(context, ref, c.listing)) _poll();
             }),
-          item('Raportează', Ic.flag, () => showReportSheet(context, c.listing.id), danger: true),
+          // Nu îți poți raporta propriul anunț (backend: 403).
+          if (!c.isSeller) item('Raportează', Ic.flag, () => showReportSheet(context, c.listing.id), danger: true),
         ]);
       },
     );
@@ -369,6 +405,19 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
           subtitle: c.isSeller ? 'Răspunde cumpărătorului.' : 'Întreabă de disponibilitate sau fă o ofertă.',
         ),
       ]);
+    }
+    if (_hasOlder) {
+      items.insert(
+        0,
+        Center(
+          child: _loadingOlder
+              ? const Padding(padding: EdgeInsets.all(8), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+              : TextButton(
+                  onPressed: _loadOlder,
+                  child: Text('Mesaje mai vechi', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: tk.acc)),
+                ),
+        ),
+      );
     }
     final rev = items.reversed.toList();
     return ListView.separated(

@@ -97,7 +97,7 @@ class SellerScreen extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: StatGrid(valueSize: 16, cells: [
                           ('★ ${u.stats.reviewsCount == 0 ? '–' : fmtDecimal(u.stats.rating)}', '${u.stats.reviewsCount} evaluări'),
-                          ('${u.stats.sold}', 'vânzări'),
+                          ('${u.stats.sold}', u.stats.sold == 1 ? 'vânzare' : 'vânzări'),
                           (resp.short, 'timp răspuns'),
                         ]),
                       ),

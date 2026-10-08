@@ -18,6 +18,7 @@ import '../../home/data/home_providers.dart';
 import '../../listing/data/listing_providers.dart';
 import '../../listing/data/listings_repository.dart';
 import '../../listing/presentation/listing_screen.dart';
+import 'captcha_screen.dart';
 import 'pickers.dart';
 
 const maxPhotos = 10;
@@ -66,6 +67,7 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
   bool _offers = true;
   PickedPlace? _place;
   String _status = 'draft';
+  bool _everPublished = false;
 
   Map<String, String> _errors = {};
   bool _loading = false;
@@ -123,6 +125,7 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
         _condition = l.condition;
         _offers = l.acceptsOffers;
         _status = l.status;
+        _everPublished = l.publishedAt != null;
         if (l.category != null) {
           _category = PickedCategory(l.category!.id, path.isEmpty ? l.category!.name : path.map((c) => c.name).join(' › '));
         }
@@ -326,17 +329,29 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
     try {
       final repo = ref.read(listingsRepositoryProvider);
       if (_isEdit) {
-        // PUT păstrează statusul; o ciornă se activează apoi prin PATCH /status.
+        // PUT păstrează statusul; o ciornă se activează apoi prin PATCH /status
+        // (cu captcha la prima publicare – cerut înainte de orice modificare).
+        String? token;
+        if (_status == 'draft' && !_everPublished) {
+          token = await requestCaptchaToken(context, ref);
+          if (token == '') return; // utilizatorul a renunțat
+        }
         await repo.update(widget.editId!, _body(status: _status));
         await _uploadPhotos(widget.editId!);
-        if (_status == 'draft') await repo.setStatus(widget.editId!, 'active');
+        if (_status == 'draft') await repo.setStatus(widget.editId!, 'active', captchaToken: token);
         _invalidateLists(widget.editId!);
         if (!mounted) return;
         showToast(context, _status == 'draft' ? 'Anunț publicat.' : 'Modificările au fost salvate.');
-        context.pushReplacement('/listing/${widget.editId}');
+        // Editarea se deschide din anunț sau din „Anunțurile mele” (ambele se
+        // reîmprospătează): revenim acolo în loc să dublăm ecranul anunțului.
+        if (_status != 'draft' && context.canPop()) {
+          context.pop();
+        } else {
+          context.pushReplacement('/listing/${widget.editId}');
+        }
         return;
       }
-      final token = await _captcha();
+      final token = await requestCaptchaToken(context, ref);
       if (token == '') return; // utilizatorul a renunțat
       final l = await repo.create({..._body(status: 'active'), 'captcha_token': ?token});
       var photoError = false;
@@ -355,19 +370,6 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
     } finally {
       if (mounted) setState(() => _publishing = false);
     }
-  }
-
-  /// Întoarce tokenul captcha, `null` dacă captcha e dezactivată, `''` dacă s-a renunțat.
-  Future<String?> _captcha() async {
-    final cfg = await ref.read(catalogRepositoryProvider).captchaConfig();
-    if (!cfg.enabled) return null;
-    if (!mounted) return '';
-    final token = await context.push<String>('/captcha');
-    if (token == null || token.isEmpty) {
-      if (mounted) showToast(context, 'Publicarea necesită verificarea de securitate.');
-      return '';
-    }
-    return token;
   }
 
   Future<void> _saveDraft() async {

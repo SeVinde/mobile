@@ -23,6 +23,7 @@ import '../data/listings_repository.dart';
 import 'mark_sold_sheet.dart';
 import 'report_sheet.dart';
 import 'widgets/listing_cards.dart';
+import '../../publish/presentation/captcha_screen.dart';
 
 /// Datele pentru „Previzualizează” din ecranul Publică.
 class ListingPreview {
@@ -206,7 +207,12 @@ class _ListingViewState extends ConsumerState<_ListingView> {
 
   Future<void> _reactivate() async {
     try {
-      await ref.read(listingsRepositoryProvider).setStatus(l.id, 'active');
+      String? token;
+      if (needsCaptchaToActivate(l)) {
+        token = await requestCaptchaToken(context, ref);
+        if (token == '') return;
+      }
+      await ref.read(listingsRepositoryProvider).setStatus(l.id, 'active', captchaToken: token);
       ref.invalidate(listingProvider(l.id));
       ref.invalidate(myListingsProvider);
       if (mounted) showToast(context, 'Anunțul este din nou activ.');
@@ -398,7 +404,7 @@ class _ListingViewState extends ConsumerState<_ListingView> {
                     const SizedBox(height: 12),
                     StatGrid(cells: [
                       ('★ ${seller.stats.reviewsCount == 0 ? '–' : fmtDecimal(seller.stats.rating)}', '${seller.stats.reviewsCount} evaluări'),
-                      ('${seller.stats.sold}', 'vânzări'),
+                      ('${seller.stats.sold}', seller.stats.sold == 1 ? 'vânzare' : 'vânzări'),
                       (resp.short, 'timp răspuns'),
                     ]),
                     const SizedBox(height: 12),
@@ -474,7 +480,7 @@ class _ListingViewState extends ConsumerState<_ListingView> {
       return bar([
         _SquareBtn(icon: Ic.trash, color: tk.danger, label: 'Șterge', onTap: _delete),
         const SizedBox(width: 8),
-        Expanded(child: PillButton(label: 'Editează', kind: PillKind.outline, onTap: () => context.push('/publish?id=${l.id}'))),
+        Expanded(flex: 9, child: PillButton(label: 'Editează', kind: PillKind.outline, onTap: () => context.push('/publish?id=${l.id}'))),
         const SizedBox(width: 8),
         Expanded(
           flex: 12,

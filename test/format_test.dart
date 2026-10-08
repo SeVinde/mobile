@@ -88,6 +88,8 @@ void main() {
       expect(responseLabels('răspunde de obicei în 1 oră'), (short: '~1 oră', long: 'răspunde de obicei în 1 oră'));
       expect(responseLabels('~5 ore').short, '~5 ore');
       expect(responseLabels(null).short, '—');
+      expect(responseLabels('–'), (short: '—', long: 'vânzător nou'));
+      expect(responseLabels('< 1 oră').short, '< 1 oră');
     });
   });
 }

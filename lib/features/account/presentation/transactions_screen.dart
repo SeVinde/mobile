@@ -20,7 +20,7 @@ class TransactionsScreen extends ConsumerWidget {
       backgroundColor: tk.bg,
       body: Column(children: [
         const BackHeader(title: 'Istoric tranzacții'),
-        Expanded(
+        ExpandedBelowHeader(
           child: RefreshIndicator(
             color: tk.acc,
             onRefresh: () => ref.refresh(transactionsProvider.future).catchError((_) => <Transaction>[]),

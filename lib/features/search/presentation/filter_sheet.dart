@@ -47,13 +47,16 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
       child: Container(
         height: 30,
         padding: const EdgeInsets.symmetric(horizontal: 10),
-        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: active ? tk.soft : tk.surf,
           borderRadius: BorderRadius.circular(15),
           border: Border.all(color: active ? tk.acc : tk.line),
         ),
-        child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: active ? tk.acc : tk.ink)),
+        // widthFactor: 1 – chip-ul ia lățimea textului (în Wrap altfel se întinde pe tot rândul).
+        child: Center(
+          widthFactor: 1,
+          child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: active ? tk.acc : tk.ink)),
+        ),
       ),
     );
   }

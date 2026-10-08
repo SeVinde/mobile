@@ -19,17 +19,20 @@ Future<double?> showOfferSheet(
   String title = 'Fă o ofertă',
   String askLabel = 'Preț cerut',
   double? start,
+  bool toSeller = true,
 }) {
   return showSvSheet<double>(
     context,
     title: title,
-    builder: (_) => _OfferSheet(ask: askPrice, currency: currency, askLabel: askLabel, start: start),
+    builder: (_) => _OfferSheet(ask: askPrice, currency: currency, askLabel: askLabel, start: start, toSeller: toSeller),
   );
 }
 
 class _OfferSheet extends StatefulWidget {
-  const _OfferSheet({required this.ask, required this.currency, required this.askLabel, this.start});
+  const _OfferSheet({required this.ask, required this.currency, required this.askLabel, this.start, this.toSeller = true});
   final double ask;
+  /// Destinatarul ofertei e vânzătorul (altfel cumpărătorul – contraofertă de la vânzător).
+  final bool toSeller;
   final String currency;
   final String askLabel;
   final double? start;
@@ -135,7 +138,7 @@ class _OfferSheetState extends State<_OfferSheet> {
         ]),
         const SizedBox(height: 12),
         Text(
-          'Vânzătorul poate accepta, refuza sau trimite o contraofertă. Oferta expiră în 48 de ore.',
+          '${widget.toSeller ? 'Vânzătorul' : 'Cumpărătorul'} poate accepta, refuza sau trimite o contraofertă. Oferta expiră în 48 de ore.',
           style: TextStyle(fontSize: 12, color: tk.mute, height: 1.45),
         ),
         const SizedBox(height: 12),

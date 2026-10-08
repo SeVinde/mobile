@@ -29,6 +29,8 @@ final meStatsProvider = FutureProvider<MeStats?>((ref) async {
   return ref.watch(accountRepositoryProvider).stats();
 });
 
-final transactionsProvider = FutureProvider.autoDispose<List<Transaction>>(
-  (ref) => ref.watch(accountRepositoryProvider).transactions(),
-);
+final transactionsProvider = FutureProvider.autoDispose<List<Transaction>>((ref) async {
+  // Depinde de utilizator: altfel rămân tranzacțiile contului anterior (tab-ul Cont rămâne montat).
+  if (ref.watch(currentUserIdProvider) == null) return const [];
+  return ref.watch(accountRepositoryProvider).transactions();
+});

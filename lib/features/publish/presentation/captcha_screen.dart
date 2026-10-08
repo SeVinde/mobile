@@ -1,11 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../app/config.dart';
 import '../../../app/tokens.dart';
 import '../../../core/api/api_exception.dart';
+import '../../../core/models/models.dart';
 import '../../../core/ui/svg_icon.dart';
 import '../../../core/ui/widgets.dart';
+import '../../home/data/catalog_repository.dart';
+
+/// Deschide verificarea captcha (dacă e activată pe server).
+/// Întoarce tokenul, `null` dacă captcha e dezactivată, `''` dacă utilizatorul a renunțat.
+Future<String?> requestCaptchaToken(BuildContext context, WidgetRef ref) async {
+  final cfg = await ref.read(catalogRepositoryProvider).captchaConfig();
+  if (!cfg.enabled) return null;
+  if (!context.mounted) return '';
+  final token = await context.push<String>('/captcha');
+  if (token == null || token.isEmpty) {
+    if (context.mounted) showToast(context, 'Publicarea necesită verificarea de securitate.');
+    return '';
+  }
+  return token;
+}
+
+/// Backend-ul cere captcha la prima publicare a unei ciorne (`published_at` lipsă).
+bool needsCaptchaToActivate(Listing l) => l.status == 'draft' && l.publishedAt == null;
 
 /// Verificare reCAPTCHA: încarcă `GET /api/v1/captcha` într-un WebView.
 /// Pagina apelează `window.Captcha.postMessage(token)`; ecranul se închide

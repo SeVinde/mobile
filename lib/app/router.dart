@@ -50,16 +50,33 @@ const tabPaths = {'/', '/favs', '/chats', '/account'};
 bool isProtectedPath(String path) => protectedPrefixes.any((p) => path == p || path.startsWith('$p/'));
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final loggedIn = ValueNotifier<bool>(ref.read(authControllerProvider).isLoggedIn);
-  ref.listen(authControllerProvider, (_, next) => loggedIn.value = next.isLoggedIn);
-  ref.onDispose(loggedIn.dispose);
+  bool loggedIn() => ref.read(authControllerProvider).isLoggedIn;
+  // Re-evaluează gărzile doar la delogare. La login nu e nevoie (nimic nu se
+  // deblochează automat) și un refresh al router-ului ar re-aplica configurația
+  // veche peste `pop`-ul din [completeAuthNavigation] (Login ar reapărea).
+  final loggedOut = ValueNotifier<int>(0);
+  late final GoRouter router;
+  ref.listen(authControllerProvider, (prev, next) {
+    if (prev?.isLoggedIn != true || next.isLoggedIn) return;
+    // Sesiune expirată pe un ecran protejat deschis cu push (conversație,
+    // anunțurile mele…): `redirect` vede doar ruta de bază a shell-ului (ex.
+    // `/chats`), deci reținem ecranul din vârful stivei *înainte* de redirect
+    // și trimitem la Login cu revenire exact acolo.
+    final t = router.state.uri;
+    final top = isProtectedPath(t.path) && !tabPaths.contains(t.path) ? t : null;
+    loggedOut.value++;
+    if (top != null) {
+      Future.microtask(() => router.go('/login?redirect=${Uri.encodeComponent(top.toString())}'));
+    }
+  });
+  ref.onDispose(loggedOut.dispose);
 
-  return GoRouter(
+  return router = GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: initialRoute,
-    refreshListenable: loggedIn,
+    refreshListenable: loggedOut,
     redirect: (context, state) {
-      if (!loggedIn.value && isProtectedPath(state.uri.path)) {
+      if (!loggedIn() && isProtectedPath(state.uri.path)) {
         return '/login?redirect=${Uri.encodeComponent(state.uri.toString())}';
       }
       return null;
@@ -185,24 +202,45 @@ final routerProvider = Provider<GoRouter>((ref) {
 });
 
 /// După autentificare: închide ecranele de auth și continuă spre `redirect`.
+///
+/// Ecranele de auth deschise cu `push` (Login, apoi eventual Înregistrare) se
+/// scot exact o dată fiecare: după `pop`, `router.state` nu se actualizează
+/// sincron, deci numărăm ecranele din `currentConfiguration.matches`.
 void completeAuthNavigation(BuildContext context, String? redirect) {
   final router = GoRouter.of(context);
-  String here() => router.routerDelegate.currentConfiguration.uri.path;
-  var popped = false;
-  while (authPaths.contains(here()) && router.canPop()) {
-    router.pop();
-    popped = true;
-  }
   final target = (redirect == null || redirect.isEmpty) ? null : redirect;
-  if (authPaths.contains(here())) {
+  final matches = router.routerDelegate.currentConfiguration.matches;
+  Uri uriOf(RouteMatchBase m) => m is ImperativeRouteMatch ? m.matches.uri : Uri(path: m.matchedLocation);
+
+  var authCount = 0;
+  for (final m in matches.reversed) {
+    if (m is ImperativeRouteMatch && authPaths.contains(uriOf(m).path)) {
+      authCount++;
+    } else {
+      break;
+    }
+  }
+  if (authCount == 0 || authCount >= matches.length) {
+    // Login a înlocuit destinația (redirect de gardă) sau nu există nimic dedesubt.
     router.go(target ?? '/');
     return;
   }
+  // Ecranul de sub Login (de unde s-a cerut autentificarea).
+  final below = matches[matches.length - 1 - authCount];
+  final belowUri = below is ImperativeRouteMatch ? below.matches.uri : router.routerDelegate.currentConfiguration.uri;
+  if (authPaths.contains(belowUri.path)) {
+    // Login deschis de gardă (go), apoi Înregistrare (push) peste el.
+    router.go(target ?? '/');
+    return;
+  }
+  for (var i = 0; i < authCount; i++) {
+    router.pop();
+  }
   if (target == null) return;
-  final current = router.routerDelegate.currentConfiguration.uri.toString();
-  if (current == target) return;
-  final targetPath = Uri.parse(target).path;
-  if (tabPaths.contains(targetPath) || !popped) {
+  final targetUri = Uri.parse(target);
+  // Am revenit pe ecranul care a cerut login-ul: își păstrează starea (căutare, filtre…).
+  if (belowUri.path == targetUri.path) return;
+  if (tabPaths.contains(targetUri.path)) {
     router.go(target);
   } else {
     router.push(target);

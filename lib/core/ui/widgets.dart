@@ -276,7 +276,9 @@ class Segmented<T> extends StatelessWidget {
     }
     return Container(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(border: Border.all(color: tk.line), borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
+      // Bordura deasupra celulelor (altfel fundalul lor o acoperă).
+      foregroundDecoration: BoxDecoration(border: Border.all(color: tk.line), borderRadius: BorderRadius.circular(12)),
       child: Row(mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min, children: children),
     );
   }
@@ -979,4 +981,17 @@ class BlurBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// `Expanded` pentru conținutul de sub un antet propriu (care consumă deja
+/// zona sigură de sus): elimină padding-ul automat de sus al listelor
+/// (`ListView` fără `padding` adaugă altfel încă o dată înălțimea barei de stare).
+class ExpandedBelowHeader extends StatelessWidget {
+  const ExpandedBelowHeader({super.key, required this.child, this.flex = 1});
+  final Widget child;
+  final int flex;
+
+  @override
+  Widget build(BuildContext context) =>
+      Expanded(flex: flex, child: MediaQuery.removePadding(context: context, removeTop: true, child: child));
 }

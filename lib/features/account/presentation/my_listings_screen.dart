@@ -12,6 +12,7 @@ import '../../listing/data/listings_repository.dart';
 import '../../listing/presentation/mark_sold_sheet.dart';
 import '../../listing/presentation/widgets/listing_cards.dart';
 import '../data/account_repository.dart';
+import '../../publish/presentation/captcha_screen.dart';
 
 const _filters = {'': 'Toate', 'active': 'Active', 'draft': 'Ciorne', 'reserved': 'Rezervate', 'sold': 'Vândute', 'expired': 'Expirate'};
 
@@ -33,7 +34,12 @@ class _MyListingsScreenState extends ConsumerState<MyListingsScreen> {
 
   Future<void> _setStatus(Listing l, String status, String done) async {
     try {
-      await ref.read(listingsRepositoryProvider).setStatus(l.id, status);
+      String? token;
+      if (status == 'active' && needsCaptchaToActivate(l)) {
+        token = await requestCaptchaToken(context, ref);
+        if (token == '') return;
+      }
+      await ref.read(listingsRepositoryProvider).setStatus(l.id, status, captchaToken: token);
       _refreshAll();
       ref.invalidate(listingProvider(l.id));
       if (mounted) showToast(context, done);
@@ -139,7 +145,7 @@ class _MyListingsScreenState extends ConsumerState<MyListingsScreen> {
             ),
           ),
         ),
-        Expanded(
+        ExpandedBelowHeader(
           child: RefreshIndicator(
             color: tk.acc,
             onRefresh: () => ref.refresh(myListingsProvider.future).catchError((_) => <Listing>[]),

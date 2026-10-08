@@ -54,8 +54,15 @@ class AuthRepository {
     return asString(res['avatar_url']);
   }
 
-  Future<void> changePassword({required String current, required String next}) =>
-      api.post('/auth/change-password', data: {'current_password': current, 'new_password': next});
+  /// Backend-ul revocă toate refresh token-urile și întoarce o pereche nouă
+  /// pentru sesiunea curentă – o salvăm, altfel următorul refresh ar delogă userul.
+  Future<void> changePassword({required String current, required String next}) async {
+    final j = asJson(await api.post('/auth/change-password', data: {'current_password': current, 'new_password': next}));
+    final access = asString(j['access_token']);
+    if (access.isNotEmpty) {
+      await tokens.write(AuthTokens(accessToken: access, refreshToken: asString(j['refresh_token'])));
+    }
+  }
 
   Future<void> forgotPassword(String email) => api.post('/auth/forgot-password', data: {'email': email.trim().toLowerCase()});
 

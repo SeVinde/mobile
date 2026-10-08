@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/models/models.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/auth/auth_controller.dart';
 
 class NotificationsPage {
   const NotificationsPage({required this.page, required this.unreadCount});
@@ -30,6 +31,7 @@ final notificationsRepositoryProvider =
 
 /// Numărul notificărilor necitite (pentru Cont).
 final unreadNotificationsProvider = FutureProvider.autoDispose<int>((ref) async {
+  if (ref.watch(currentUserIdProvider) == null) return 0;
   final page = await ref.watch(notificationsRepositoryProvider).list();
   return page.unreadCount;
 });

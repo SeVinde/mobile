@@ -10,7 +10,7 @@ String currentLocation(BuildContext context) {
     return GoRouterState.of(context).uri.toString();
   } catch (_) {
     try {
-      return GoRouter.of(context).routerDelegate.currentConfiguration.uri.toString();
+      return GoRouter.of(context).state.uri.toString();
     } catch (_) {
       return '/';
     }

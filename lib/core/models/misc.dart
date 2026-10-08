@@ -155,10 +155,12 @@ class Review {
     this.comment = '',
     this.reviewer,
     this.listingTitle,
+    this.listingId,
     this.createdAt,
   });
 
   final int id;
+  final int? listingId;
   final int rating;
   final String comment;
   final User? reviewer;
@@ -171,6 +173,7 @@ class Review {
         comment: asString(j['comment']),
         reviewer: j['reviewer'] is Map ? User.fromJson(asJson(j['reviewer'])) : null,
         listingTitle: asStringOrNull(j['listing_title']),
+        listingId: asIntOrNull(j['listing_id']),
         createdAt: asDate(j['created_at']),
       );
 }

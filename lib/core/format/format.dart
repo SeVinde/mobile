@@ -137,7 +137,9 @@ String plural(int n, String one, String many) {
 /// („răspunde de obicei în 1 oră”).
 ({String short, String long}) responseLabels(String? label) {
   final l = label?.trim() ?? '';
-  if (l.isEmpty) return (short: '—', long: 'vânzător nou');
+  // Backend-ul trimite „–” când nu are date.
+  if (l.isEmpty || l == '–' || l == '-' || l == '—') return (short: '—', long: 'vânzător nou');
+  if (l.startsWith('<')) return (short: l, long: 'răspunde de obicei în mai puțin de o oră');
   if (l.startsWith('răspunde')) {
     final idx = l.lastIndexOf(' în ');
     final short = idx >= 0 ? '~${l.substring(idx + 4)}' : l;

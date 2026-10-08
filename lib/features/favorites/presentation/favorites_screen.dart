@@ -88,7 +88,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
             ),
           ]),
         ),
-        Expanded(
+        ExpandedBelowHeader(
           child: RefreshIndicator(
             color: tk.acc,
             onRefresh: () async {

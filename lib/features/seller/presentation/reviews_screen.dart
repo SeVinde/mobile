@@ -27,15 +27,22 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
   @override
   void initState() {
     super.initState();
+    // Tranzacțiile pot fi noi (ex. vânzătorul tocmai a marcat anunțul vândut).
+    Future.microtask(() => ref.invalidate(transactionsProvider));
     if (widget.openReview) WidgetsBinding.instance.addPostFrameCallback((_) => _write());
   }
 
   /// Tranzacțiile în care am cumpărat de la acest vânzător.
+  /// (fără cele deja evaluate – backend-ul permite o evaluare per anunț).
   List<Transaction> _purchases() {
     final me = ref.read(currentUserIdProvider);
     if (me == null || me == widget.userId) return const [];
     final tx = ref.read(transactionsProvider).value ?? const <Transaction>[];
-    return tx.where((t) => t.role == 'buy' && t.otherUser?.id == widget.userId).toList();
+    final reviewed = {
+      for (final r in ref.read(userReviewsProvider(widget.userId)).value?.items ?? const <Review>[])
+        if (r.reviewer?.id == me && r.listingId != null) r.listingId!,
+    };
+    return tx.where((t) => t.role == 'buy' && t.otherUser?.id == widget.userId && !reviewed.contains(t.listing.id)).toList();
   }
 
   Future<void> _write() async {
@@ -64,7 +71,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
       backgroundColor: tk.bg,
       body: Column(children: [
         const BackHeader(title: 'Evaluări'),
-        Expanded(
+        ExpandedBelowHeader(
           child: RefreshIndicator(
             color: tk.acc,
             onRefresh: () => ref.refresh(userReviewsProvider(widget.userId).future).catchError((_) => const ReviewsPage(items: [])),

@@ -21,10 +21,16 @@ class ChatRepository {
 
   Future<Conversation> get(int id) async => Conversation.fromJson(_unwrap(await api.get('/conversations/$id'), 'conversation'));
 
-  Future<List<Message>> messages(int id, {int? afterId, int? beforeId, int limit = 50}) async {
+  Future<List<Message>> messages(int id, {int? afterId, int? beforeId, int limit = 50}) async =>
+      (await messagePage(id, afterId: afterId, beforeId: beforeId, limit: limit)).items;
+
+  /// `GET /conversations/:id/messages` → `{items (crescător după id), has_more}`.
+  /// Fără `after_id` întoarce ultimele `limit` mesaje; `has_more` = există mai vechi.
+  Future<({List<Message> items, bool hasMore})> messagePage(int id, {int? afterId, int? beforeId, int limit = 50}) async {
     final raw = await api.get('/conversations/$id/messages', query: {'after_id': afterId, 'before_id': beforeId, 'limit': limit});
-    if (raw is List) return raw.whereType<Map>().map((e) => Message.fromJson(asJson(e))).toList();
-    return asList(asJson(raw)['items'], Message.fromJson);
+    if (raw is List) return (items: raw.whereType<Map>().map((e) => Message.fromJson(asJson(e))).toList(), hasMore: false);
+    final j = asJson(raw);
+    return (items: asList(j['items'], Message.fromJson), hasMore: asBool(j['has_more']));
   }
 
   Future<Message> send(int id, String text) async =>

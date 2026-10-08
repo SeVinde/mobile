@@ -329,7 +329,8 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
               child: Text('Căutare salvată. Primești notificare la fiecare anunț nou.',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: tk.ok)),
             ),
-          Expanded(child: _body(context)),
+          // Lista nu e la marginea de sus: fără padding-ul automat pentru zona sigură.
+          ExpandedBelowHeader(child: _body(context)),
         ],
       ),
     );

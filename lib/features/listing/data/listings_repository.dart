@@ -20,7 +20,9 @@ class ListingsRepository {
     return PageResult.fromJson(raw, Listing.fromJson);
   }
 
-  Future<Listing> get(int id) async => Listing.fromJson(_unwrap(await api.get('/listings/$id')));
+  /// `lat,lng` (zona aleasă) → backend-ul întoarce `distance_km`.
+  Future<Listing> get(int id, {double? lat, double? lng}) async =>
+      Listing.fromJson(_unwrap(await api.get('/listings/$id', query: {'lat': lat, 'lng': lng})));
 
   Future<List<Listing>> similar(int id) async => asList(asJson(await api.get('/listings/$id/similar'))['items'], Listing.fromJson);
 
@@ -40,8 +42,8 @@ class ListingsRepository {
 
   Future<void> reorderImages(int id, List<int> imageIds) => api.put('/listings/$id/images/order', data: {'image_ids': imageIds});
 
-  Future<Listing?> setStatus(int id, String status, {int? buyerId}) async {
-    final raw = await api.patch('/listings/$id/status', data: {'status': status, 'buyer_id': ?buyerId});
+  Future<Listing?> setStatus(int id, String status, {int? buyerId, String? captchaToken}) async {
+    final raw = await api.patch('/listings/$id/status', data: {'status': status, 'buyer_id': ?buyerId, 'captcha_token': ?captchaToken});
     final j = asJson(raw);
     return j.containsKey('id') ? Listing.fromJson(j) : null;
   }

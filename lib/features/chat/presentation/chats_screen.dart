@@ -113,7 +113,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
             ),
           ]),
         ),
-        Expanded(
+        ExpandedBelowHeader(
           child: RefreshIndicator(
             color: tk.acc,
             onRefresh: () => ref.refresh(conversationsProvider.future).catchError((_) => <Conversation>[]),

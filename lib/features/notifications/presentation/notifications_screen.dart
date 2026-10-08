@@ -136,7 +136,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 )
               : null,
         ),
-        Expanded(
+        ExpandedBelowHeader(
           child: RefreshIndicator(
             color: tk.acc,
             onRefresh: _load,

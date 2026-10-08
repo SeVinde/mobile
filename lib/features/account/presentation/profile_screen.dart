@@ -121,7 +121,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       backgroundColor: tk.bg,
       body: Column(children: [
         const BackHeader(title: 'Date personale și securitate'),
-        Expanded(
+        ExpandedBelowHeader(
           child: ListView(
             padding: EdgeInsets.fromLTRB(0, 8, 0, bottomPad(context) + 16),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
