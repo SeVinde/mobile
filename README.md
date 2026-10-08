@@ -68,3 +68,9 @@ sheet ofertă, Cont, Profil vânzător + Evaluări, Anunțurile mele, Notificăr
 Istoric tranzacții, Ajutor, Login / Înregistrare / Parolă uitată.
 
 Fontul Geist / Geist Mono vine prin `google_fonts` (descărcat la prima rulare, apoi din cache).
+
+## Branding (iconiță, splash)
+
+Sursele sunt în `assets/branding/` (generate cu `python3 tool/gen_branding.py <Geist-Bold.ttf>`, Pillow).
+După modificare: `dart run flutter_launcher_icons` (config `flutter_launcher_icons.yaml`) și
+`dart run flutter_native_splash:create` (config `flutter_native_splash.yaml`).

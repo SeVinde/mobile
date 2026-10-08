@@ -11,8 +11,10 @@ import '../../../core/ui/svg_icon.dart';
 import '../../../core/ui/widgets.dart';
 import '../../listing/presentation/listing_screen.dart';
 import '../../notifications/data/notifications_repository.dart';
+import '../../pages/data/pages_repository.dart';
 import '../../search/data/saved_searches_repository.dart';
 import '../data/account_repository.dart';
+import 'email_verify_card.dart';
 
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
@@ -136,6 +138,7 @@ class AccountScreen extends ConsumerWidget {
                       ]),
               ]),
             ),
+            EmailVerifyCard(user: user),
             const SizedBox(height: 8),
             Section(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -170,8 +173,22 @@ class AccountScreen extends ConsumerWidget {
                           style: TextStyle(fontSize: 13, color: unreadNotif > 0 ? tk.acc : tk.mute, fontWeight: unreadNotif > 0 ? FontWeight.w600 : null)),
                     ])),
                 settingsRow('Date personale și securitate', onTap: () => context.push('/profile'), trailing: chevron),
-                settingsRow('Ajutor', onTap: () => context.push('/help')),
+                settingsRow('Utilizatori blocați', onTap: () => context.push('/blocked'), trailing: chevron),
+                settingsRow('Ajutor', onTap: () => context.push('/help'), trailing: chevron),
                 settingsRow('Deconectare', color: tk.danger, onTap: () => _logout(context, ref)),
+              ]),
+            ),
+            const SizedBox(height: 8),
+            Section(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                sectionLabel('DESPRE'),
+                settingsRow('Termeni și condiții', onTap: () => context.push('/pages/${PageSlugs.terms}'), trailing: chevron),
+                settingsRow('Politica de confidențialitate', onTap: () => context.push('/pages/${PageSlugs.privacy}'), trailing: chevron),
+                settingsRow('Despre SeVinde', onTap: () => context.push('/pages/${PageSlugs.about}'), trailing: chevron),
+                settingsRow('Versiune',
+                    trailing: Text(ref.watch(appVersionProvider).value ?? '–',
+                        key: const Key('app-version'),
+                        style: TextStyle(fontFamily: tk.monoFontFamily, fontSize: 12, color: tk.mute))),
               ]),
             ),
           ],

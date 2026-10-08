@@ -4,19 +4,22 @@ import 'package:go_router/go_router.dart';
 
 import '../core/auth/auth_controller.dart';
 import '../features/account/presentation/account_screen.dart';
-import '../features/account/presentation/help_screen.dart';
+import '../features/account/presentation/blocked_users_screen.dart';
 import '../features/account/presentation/my_listings_screen.dart';
 import '../features/account/presentation/profile_screen.dart';
 import '../features/account/presentation/transactions_screen.dart';
 import '../features/auth/presentation/forgot_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/register_screen.dart';
+import '../features/auth/presentation/verify_email_screen.dart';
 import '../features/chat/presentation/chats_screen.dart';
 import '../features/chat/presentation/conversation_screen.dart';
 import '../features/favorites/presentation/favorites_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/listing/presentation/listing_screen.dart';
 import '../features/notifications/presentation/notifications_screen.dart';
+import '../features/pages/data/pages_repository.dart';
+import '../features/pages/presentation/page_screen.dart';
 import '../features/publish/presentation/captcha_screen.dart';
 import '../features/publish/presentation/publish_screen.dart';
 import '../features/search/data/search_filters.dart';
@@ -39,10 +42,12 @@ const protectedPrefixes = [
   '/my-listings',
   '/profile',
   '/transactions',
+  '/blocked',
+  '/verify-email',
 ];
 
 /// Rutele de autentificare.
-const authPaths = {'/login', '/register', '/forgot'};
+const authPaths = {'/login', '/register', '/forgot', '/verify-email'};
 
 /// Taburile (rădăcinile ramurilor din shell).
 const tabPaths = {'/', '/favs', '/chats', '/account'};
@@ -195,7 +200,25 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/help',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (_, _) => const HelpScreen(),
+        builder: (_, _) => const PageScreen(slug: PageSlugs.help),
+      ),
+      GoRoute(
+        path: '/blocked',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) => const BlockedUsersScreen(),
+      ),
+      GoRoute(
+        path: '/verify-email',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, s) => VerifyEmailScreen(
+          afterRegister: s.uri.queryParameters['flow'] == 'register',
+          redirect: s.uri.queryParameters['redirect'],
+        ),
+      ),
+      GoRoute(
+        path: '/pages/:slug',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, s) => PageScreen(slug: s.pathParameters['slug'] ?? PageSlugs.help),
       ),
     ],
   );

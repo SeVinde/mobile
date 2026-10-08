@@ -11,6 +11,7 @@ import '../../../core/ui/svg_icon.dart';
 import '../../../core/ui/widgets.dart';
 import '../../listing/presentation/listing_screen.dart';
 import '../../publish/presentation/pickers.dart';
+import 'email_verify_card.dart';
 
 /// Date personale (PATCH /auth/me, avatar) + schimbarea parolei.
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -143,7 +144,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(u.email ?? '', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: tk.ink)),
+                        Row(children: [
+                          Flexible(
+                            child: Text(u.email ?? '',
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: tk.ink)),
+                          ),
+                          const SizedBox(width: 6),
+                          EmailVerifiedBadge(verified: u.emailVerified),
+                        ]),
                         const SizedBox(height: 2),
                         VerifiedLine(user: u),
                         const SizedBox(height: 6),

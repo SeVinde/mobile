@@ -15,15 +15,40 @@ const reportReasons = {
   'other': 'Alt motiv',
 };
 
+/// Motivele pentru raportarea unui utilizator.
+const userReportReasons = {
+  'scam': 'Înșelătorie sau fraudă',
+  'harassment': 'Comportament abuziv sau hărțuire',
+  'spam': 'Spam sau mesaje nedorite',
+  'fake': 'Profil fals',
+  'other': 'Alt motiv',
+};
+
+typedef ReportSubmit = Future<void> Function(WidgetRef ref, String reason, String details);
+
 /// Sheet „Raportează anunțul” (`POST /listings/:id/report`).
-Future<void> showReportSheet(BuildContext context, int listingId) async {
-  final ok = await showSvSheet<bool>(context, title: 'Raportează anunțul', builder: (_) => _ReportSheet(listingId: listingId));
+Future<void> showReportSheet(BuildContext context, int listingId) => showGenericReportSheet(
+      context,
+      title: 'Raportează anunțul',
+      reasons: reportReasons,
+      submit: (ref, reason, details) => ref.read(listingsRepositoryProvider).report(listingId, reason: reason, details: details),
+    );
+
+/// Sheet de raportare generic (anunț / utilizator).
+Future<void> showGenericReportSheet(
+  BuildContext context, {
+  required String title,
+  required Map<String, String> reasons,
+  required ReportSubmit submit,
+}) async {
+  final ok = await showSvSheet<bool>(context, title: title, builder: (_) => _ReportSheet(reasons: reasons, submit: submit));
   if (ok == true && context.mounted) showToast(context, 'Mulțumim! Am primit raportarea și o vom analiza.');
 }
 
 class _ReportSheet extends ConsumerStatefulWidget {
-  const _ReportSheet({required this.listingId});
-  final int listingId;
+  const _ReportSheet({required this.reasons, required this.submit});
+  final Map<String, String> reasons;
+  final ReportSubmit submit;
 
   @override
   ConsumerState<_ReportSheet> createState() => _ReportSheetState();
@@ -51,7 +76,7 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
       _error = null;
     });
     try {
-      await ref.read(listingsRepositoryProvider).report(widget.listingId, reason: _reason!, details: _details.text.trim());
+      await widget.submit(ref, _reason!, _details.text.trim());
       if (mounted) Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.field('reason') ?? e.field('details') ?? e.message);
@@ -64,7 +89,7 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
   Widget build(BuildContext context) {
     final tk = context.tk;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final e in reportReasons.entries)
+      for (final e in widget.reasons.entries)
         Tap(
           onTap: () => setState(() => _reason = e.key),
           child: Container(
