@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/tokens.dart';
+import '../../../core/auth/auth_controller.dart';
+import '../../../core/auth/auth_guard.dart';
 import '../../../core/format/format.dart';
 import '../../../core/models/models.dart';
 import '../../../core/ui/svg_icon.dart';
@@ -10,6 +12,7 @@ import '../../../core/ui/widgets.dart';
 import '../../listing/presentation/listing_screen.dart';
 import '../../listing/presentation/widgets/listing_cards.dart';
 import '../data/users_repository.dart';
+import 'block_actions.dart';
 
 /// `★★★★☆`
 String stars(int n) => '★' * n.clamp(0, 5) + '☆' * (5 - n.clamp(0, 5));
@@ -17,6 +20,47 @@ String stars(int n) => '★' * n.clamp(0, 5) + '☆' * (5 - n.clamp(0, 5));
 class SellerScreen extends ConsumerWidget {
   const SellerScreen({super.key, required this.id});
   final int id;
+
+  /// Meniul ···: Blochează / Deblochează, Raportează.
+  Future<void> _menu(BuildContext context, WidgetRef ref, User u) async {
+    if (!requireAuth(context, ref)) return;
+    final tk = context.tk;
+    var blocked = false;
+    try {
+      blocked = (await ref.read(blockedUsersProvider.future)).any((b) => b.id == u.id);
+    } catch (_) {}
+    if (!context.mounted) return;
+    final action = await showSvSheet<String>(
+      context,
+      builder: (ctx) {
+        Widget item(String key, String label, List<String> icon, {bool danger = false}) => Tap(
+              onTap: () => Navigator.of(ctx).pop(key),
+              child: Container(
+                height: 52,
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: tk.line))),
+                child: Row(children: [
+                  SvgIcon(icon, size: 20, color: danger ? tk.danger : tk.mute),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: danger ? tk.danger : tk.ink))),
+                ]),
+              ),
+            );
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          blocked ? item('unblock', 'Deblochează utilizatorul', Ic.lock) : item('block', 'Blochează utilizatorul', Ic.lock, danger: true),
+          item('report', 'Raportează utilizatorul', Ic.flag, danger: true),
+        ]);
+      },
+    );
+    if (!context.mounted) return;
+    switch (action) {
+      case 'block':
+        await blockUserFlow(context, ref, u);
+      case 'unblock':
+        await unblockUserFlow(context, ref, u);
+      case 'report':
+        await showUserReportSheet(context, u.id);
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -51,7 +95,14 @@ class SellerScreen extends ConsumerWidget {
                       semanticLabel: 'Înapoi',
                       child: SizedBox(width: 44, height: 44, child: Center(child: SvgIcon(Ic.back, size: 22, strokeWidth: 2, color: tk.ink))),
                     ),
-                    Text('Profil vânzător', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: tk.ink)),
+                    Expanded(child: Text('Profil vânzător', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: tk.ink))),
+                    if (ref.watch(currentUserIdProvider) != id && user.hasValue)
+                      Tap(
+                        onTap: () => _menu(context, ref, user.requireValue),
+                        semanticLabel: 'Mai multe opțiuni',
+                        child: SizedBox(width: 44, height: 44, child: Center(child: SvgIcon(Ic.moreDots, size: 22, strokeWidth: 2.4, color: tk.ink))),
+                      ),
+                    const SizedBox(width: 4),
                   ]),
                 ),
                 const SizedBox(height: 12),

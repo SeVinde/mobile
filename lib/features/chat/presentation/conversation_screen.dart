@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/tokens.dart';
+import '../../../core/api/api_exception.dart';
 import '../../../core/auth/auth_controller.dart';
 import '../../../core/format/format.dart';
 import '../../../core/models/models.dart';
@@ -15,6 +16,7 @@ import '../../listing/data/listing_providers.dart';
 import '../../listing/presentation/mark_sold_sheet.dart';
 import '../../listing/presentation/report_sheet.dart';
 import '../../listing/presentation/widgets/listing_cards.dart';
+import '../../seller/presentation/block_actions.dart';
 import '../data/chat_repository.dart';
 import 'chat_logic.dart';
 import 'offer_sheet.dart';
@@ -167,6 +169,30 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
     }
   }
 
+  /// Eroare la trimitere: toast; la `blocked` comută bara de jos pe banner.
+  void _actionError(Object e) {
+    if (!mounted) return;
+    showError(context, e);
+    final c = _conv;
+    if (e is ApiException && e.isBlocked && c != null && !c.isContactBlocked) {
+      setState(() => _conv = c.copyWith(blockedByOther: true));
+    }
+  }
+
+  Future<void> _toggleBlock() async {
+    final c = _conv;
+    final other = c?.otherUser;
+    if (c == null || other == null) return;
+    final ok = c.isBlocked ? await unblockUserFlow(context, ref, other) : await blockUserFlow(context, ref, other);
+    if (!ok || !mounted) return;
+    setState(() => _conv = (_conv ?? c).copyWith(isBlocked: !c.isBlocked));
+    // Starea reală (inclusiv `blocked_by_other`) vine de la server.
+    try {
+      final fresh = await _repo.get(widget.id);
+      if (mounted) setState(() => _conv = fresh);
+    } catch (_) {}
+  }
+
   void _patchOffer(Offer? o) {
     if (o == null) return;
     _msgs = [for (final m in _msgs) (m.offer?.id == o.id) ? m.withOffer(o) : m];
@@ -184,7 +210,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
         if (!_msgs.any((x) => x.id == m.id)) _msgs = _sorted([..._msgs, m]);
       });
     } catch (e) {
-      if (mounted) showError(context, e);
+      _actionError(e);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -199,7 +225,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
       await _repo.makeOffer(c.id, amount);
       await _poll();
     } catch (e) {
-      if (mounted) showError(context, e);
+      _actionError(e);
     }
   }
 
@@ -230,7 +256,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
       if (action == 'accept') ref.invalidate(listingProvider(o.listingId));
       await _poll();
     } catch (e) {
-      if (mounted) showError(context, e);
+      _actionError(e);
     } finally {
       if (mounted) setState(() => _busyOffers.remove(o.id));
     }
@@ -254,7 +280,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
                 child: Row(children: [
                   SvgIcon(icon, size: 20, color: danger ? tk.danger : tk.mute),
                   const SizedBox(width: 12),
-                  Text(label, style: TextStyle(fontSize: 15, color: danger ? tk.danger : tk.ink)),
+                  Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: danger ? tk.danger : tk.ink))),
                 ]),
               ),
             );
@@ -265,6 +291,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
             item('Marchează vândut', Ic.tag, () async {
               if (await markListingSold(context, ref, c.listing)) _poll();
             }),
+          if (c.otherUser != null)
+            c.isBlocked
+                ? item('Deblochează utilizatorul', Ic.lock, _toggleBlock)
+                : item('Blochează utilizatorul', Ic.lock, _toggleBlock, danger: true),
           // Nu îți poți raporta propriul anunț (backend: 403).
           if (!c.isSeller) item('Raportează', Ic.flag, () => showReportSheet(context, c.listing.id), danger: true),
         ]);
@@ -287,7 +317,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
                   ? Center(child: ErrorView(error: _error!, onRetry: _load))
                   : _messages(context, c!),
         ),
-        if (c != null) _composer(context, c),
+        if (c != null) c.isContactBlocked ? _blockedBanner(context, c) : _composer(context, c),
       ]),
     );
   }
@@ -529,6 +559,37 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> with Wi
         const SizedBox(height: 2),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: Text(time, style: TextStyle(fontSize: 10, color: tk.mute))),
       ],
+    );
+  }
+
+  /// Înlocuiește bara de scriere când unul dintre participanți l-a blocat pe celălalt.
+  Widget _blockedBanner(BuildContext context, Conversation c) {
+    final tk = context.tk;
+    final mine = c.isBlocked;
+    return Container(
+      key: const Key('blocked-banner'),
+      padding: EdgeInsets.fromLTRB(16, 12, 12, bottomPad(context)),
+      decoration: BoxDecoration(color: tk.surf2, border: Border(top: BorderSide(color: tk.line))),
+      child: Row(children: [
+        SvgIcon(Ic.lock, size: 18, color: tk.mute),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(mine ? 'Ai blocat acest utilizator' : 'Nu poți contacta acest utilizator',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: tk.ink)),
+            const SizedBox(height: 2),
+            Text(mine ? 'Nu mai puteți schimba mesaje sau oferte.' : 'Mesajele și ofertele nu mai pot fi trimise.',
+                style: TextStyle(fontSize: 12, color: tk.mute)),
+          ]),
+        ),
+        if (mine) ...[
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 120,
+            child: PillButton(label: 'Deblochează', height: 38, fontSize: 13, kind: PillKind.accentOutline, onTap: _toggleBlock),
+          ),
+        ],
+      ]),
     );
   }
 

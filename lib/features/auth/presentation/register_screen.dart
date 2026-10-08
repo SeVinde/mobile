@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../app/router.dart';
-import '../../../app/tokens.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/auth/auth_controller.dart';
 import '../../../core/ui/widgets.dart';
+import '../../pages/presentation/legal_consent_text.dart';
 import 'auth_layout.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -55,7 +56,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           );
       if (!mounted) return;
       showToast(context, 'Cont creat. Bun venit, ${u.name.split(' ').first}!');
-      completeAuthNavigation(context, widget.redirect);
+      if (u.emailVerified) {
+        completeAuthNavigation(context, widget.redirect);
+      } else {
+        // Codul de verificare a plecat deja pe e-mail; ecranul continuă apoi fluxul spre `redirect`.
+        final r = widget.redirect;
+        context.push('/verify-email?flow=register${r == null || r.isEmpty ? '' : '&redirect=${Uri.encodeComponent(r)}'}');
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -69,7 +76,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tk = context.tk;
     return AuthLayout(
       back: true,
       title: 'Creează cont',
@@ -109,11 +115,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         const SizedBox(height: 20),
         PillButton(label: 'Creează cont', loading: _busy, onTap: _submit),
         const SizedBox(height: 12),
-        Text(
-          'Creând un cont accepți Termenii de utilizare și Politica de confidențialitate SeVinde.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: tk.mute, height: 1.4),
-        ),
+        const LegalConsentText(),
       ],
     );
   }

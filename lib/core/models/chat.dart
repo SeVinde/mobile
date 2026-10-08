@@ -128,6 +128,8 @@ class Conversation {
     this.lastMessage,
     this.lastOffer,
     this.lastMessageAt,
+    this.isBlocked = false,
+    this.blockedByOther = false,
   });
 
   final int id;
@@ -146,7 +148,32 @@ class Conversation {
   final Offer? lastOffer;
   final DateTime? lastMessageAt;
 
+  /// Eu l-am blocat pe celălalt participant.
+  final bool isBlocked;
+
+  /// Celălalt participant m-a blocat.
+  final bool blockedByOther;
+
+  /// Mesajele și ofertele nu mai sunt posibile (blocare în orice sens).
+  bool get isContactBlocked => isBlocked || blockedByOther;
+
   bool get isSeller => role == 'sell';
+
+  Conversation copyWith({bool? isBlocked, bool? blockedByOther}) => Conversation(
+        id: id,
+        listing: listing,
+        buyer: buyer,
+        seller: seller,
+        otherUser: otherUser,
+        role: role,
+        status: status,
+        unreadCount: unreadCount,
+        lastMessage: lastMessage,
+        lastOffer: lastOffer,
+        lastMessageAt: lastMessageAt,
+        isBlocked: isBlocked ?? this.isBlocked,
+        blockedByOther: blockedByOther ?? this.blockedByOther,
+      );
 
   factory Conversation.fromJson(Json j) => Conversation(
         id: asInt(j['id']),
@@ -160,5 +187,7 @@ class Conversation {
         lastMessage: j['last_message'] is Map ? Message.fromJson(asJson(j['last_message'])) : null,
         lastOffer: j['last_offer'] is Map ? Offer.fromJson(asJson(j['last_offer'])) : null,
         lastMessageAt: asDate(j['last_message_at']),
+        isBlocked: asBool(j['is_blocked']),
+        blockedByOther: asBool(j['blocked_by_other']),
       );
 }

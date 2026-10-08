@@ -8,7 +8,7 @@ class ApiException implements Exception {
   });
 
   /// `validation_error`, `unauthorized`, `forbidden`, `not_found`, `conflict`,
-  /// `captcha_failed`, `rate_limited`, `internal` sau `network` (client).
+  /// `captcha_failed`, `rate_limited`, `blocked`, `internal` sau `network` (client).
   final String code;
   final String message;
   final Map<String, String> fields;
@@ -17,6 +17,9 @@ class ApiException implements Exception {
   bool get isUnauthorized => code == 'unauthorized' || statusCode == 401;
   bool get isNetwork => code == 'network';
   bool get isNotFound => code == 'not_found' || statusCode == 404;
+
+  /// Mesaj/ofertă către (sau de la) un utilizator blocat – 403 `blocked`.
+  bool get isBlocked => code == 'blocked';
 
   /// Mesajul pentru un câmp (`fields.title`), dacă există.
   String? field(String name) => fields[name];

@@ -64,6 +64,15 @@ class AuthRepository {
     }
   }
 
+  /// `POST /auth/verify-email {code}` → `{email_verified, user}` (422 `fields.code`).
+  Future<User?> verifyEmail(String code) async {
+    final j = asJson(await api.post('/auth/verify-email', data: {'code': code.trim()}));
+    return j['user'] is Map ? User.fromJson(asJson(j['user'])) : null;
+  }
+
+  /// `POST /auth/resend-verification` (429 dacă s-a cerut prea des).
+  Future<void> resendVerification() => api.post('/auth/resend-verification');
+
   Future<void> forgotPassword(String email) => api.post('/auth/forgot-password', data: {'email': email.trim().toLowerCase()});
 
   Future<void> resetPassword({required String token, required String password}) =>

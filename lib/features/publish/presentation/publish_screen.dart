@@ -75,6 +75,10 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
   bool _publishing = false;
   bool _savingDraft = false;
 
+  /// Fotografia trasă în acest moment (long-press + drag) și poziția ei inițială.
+  _Photo? _dragging;
+  int _dragFrom = -1;
+
   bool get _isEdit => widget.editId != null;
 
   @override
@@ -230,10 +234,93 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
   }
 
   void _makeCover(int i) {
-    if (i == 0) return;
+    if (i <= 0 || i >= _photos.length) return;
     HapticFeedback.mediumImpact();
     setState(() => _photos.insert(0, _photos.removeAt(i)));
     showToast(context, 'Fotografia a devenit coperta anunțului.');
+  }
+
+  /// Mută fotografia `i` cu `delta` poziții (meniul pozei).
+  void _shiftPhoto(int i, int delta) {
+    final j = i + delta;
+    if (i < 0 || j < 0 || i >= _photos.length || j >= _photos.length) return;
+    HapticFeedback.selectionClick();
+    setState(() => _photos.insert(j, _photos.removeAt(i)));
+  }
+
+  /// Reordonare live în timpul tragerii: fotografia trasă ia locul celei de sub deget.
+  void _dragOver(_Photo dragged, _Photo target) {
+    final from = _photos.indexOf(dragged);
+    final to = _photos.indexOf(target);
+    if (from < 0 || to < 0 || from == to) return;
+    HapticFeedback.selectionClick();
+    setState(() => _photos.insert(to, _photos.removeAt(from)));
+  }
+
+  void _dragStart(_Photo p) {
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _dragging = p;
+      _dragFrom = _photos.indexOf(p);
+    });
+  }
+
+  void _dragEnd() {
+    final p = _dragging;
+    final from = _dragFrom;
+    setState(() {
+      _dragging = null;
+      _dragFrom = -1;
+    });
+    if (p != null && from != 0 && _photos.indexOf(p) == 0 && mounted) {
+      showToast(context, 'Fotografia a devenit coperta anunțului.');
+    }
+  }
+
+  /// Meniul unei fotografii (tap): copertă, mutare, eliminare.
+  Future<void> _photoMenu(int i) async {
+    final tk = context.tk;
+    final last = _photos.length - 1;
+    final action = await showSvSheet<String>(
+      context,
+      title: 'Fotografia ${i + 1} din ${_photos.length}',
+      builder: (ctx) {
+        Widget item(String key, String label, List<String> icon, {bool danger = false}) => Tap(
+              onTap: () => Navigator.of(ctx).pop(key),
+              child: Container(
+                height: 52,
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: tk.line))),
+                child: Row(children: [
+                  SvgIcon(icon, size: 20, color: danger ? tk.danger : tk.acc),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: danger ? tk.danger : tk.ink))),
+                ]),
+              ),
+            );
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (i > 0) item('cover', 'Setează ca copertă', Ic.star),
+          if (i > 0) item('left', 'Mută mai în față', Ic.back),
+          if (i < last) item('right', 'Mută mai în spate', Ic.chevronRight),
+          item('remove', 'Elimină fotografia', Ic.trash, danger: true),
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text('Sfat: ține apăsat pe o fotografie și trage-o ca să schimbi ordinea.',
+                style: TextStyle(fontSize: 12, color: tk.mute)),
+          ),
+        ]);
+      },
+    );
+    if (!mounted) return;
+    switch (action) {
+      case 'cover':
+        _makeCover(i);
+      case 'left':
+        _shiftPhoto(i, -1);
+      case 'right':
+        _shiftPhoto(i, 1);
+      case 'remove':
+        _removePhoto(i);
+    }
   }
 
   // ------------------------------------------------------------ validare
@@ -293,9 +380,11 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
         [for (final p in local) UploadFile(path: p.file!.path, filename: p.file!.name)],
       );
     }
-    // Ordinea finală: cea din formular (prima = copertă).
+    // Ordinea finală: cea din formular (prima = copertă). Fișierele noi se
+    // încarcă deja în ordinea aleasă; la editare (sau când pozele noi se
+    // amestecă printre cele existente) trimitem explicit ordinea completă.
     final hasRemote = _photos.any((p) => p.remote != null);
-    if (hasRemote && uploaded.isNotEmpty || (hasRemote && _isEdit)) {
+    if (_isEdit || hasRemote) {
       var u = 0;
       final ids = <int>[];
       for (final p in _photos) {
@@ -305,7 +394,7 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
           ids.add(uploaded[u++].id);
         }
       }
-      if (ids.isNotEmpty) await repo.reorderImages(listingId, ids);
+      if (ids.length > 1) await repo.reorderImages(listingId, ids);
     }
   }
 
@@ -550,7 +639,9 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
             }),
             const SizedBox(height: 10),
             Text(
-              _photos.length > 1 ? 'Prima fotografie devine coperta anunțului. Ține apăsat pe o poză ca s-o faci copertă.' : 'Prima fotografie devine coperta anunțului.',
+              _photos.length > 1
+                  ? 'Prima fotografie devine coperta anunțului. Ține apăsat și trage ca să schimbi ordinea; atinge o poză pentru mai multe opțiuni.'
+                  : 'Prima fotografie devine coperta anunțului.',
               style: TextStyle(fontSize: 12, color: _errors['images'] != null ? tk.danger : tk.mute),
             ),
           ]),
@@ -777,24 +868,69 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
   Widget _photoTile(int i, double size) {
     final tk = context.tk;
     final p = _photos[i];
-    return GestureDetector(
-      onLongPress: () => _makeCover(i),
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: Stack(children: [
-          Positioned.fill(child: ListingPhoto(url: p.remote?.url, localPath: p.file?.path, seed: i, radius: 12)),
-          if (i == 0)
-            Positioned(
-              left: 4,
-              bottom: 4,
-              child: Tag('Copertă', bg: tk.surf, fg: tk.ink, fontSize: 10, padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1)),
-            ),
+    final id = p.remote?.id.toString() ?? p.file!.path;
+    final dragging = identical(_dragging, p);
+    return DragTarget<_Photo>(
+      key: ObjectKey(p),
+      onWillAcceptWithDetails: (d) {
+        if (!identical(d.data, p)) _dragOver(d.data, p);
+        return true;
+      },
+      onAcceptWithDetails: (_) {},
+      builder: (context, candidates, _) => LongPressDraggable<_Photo>(
+        data: p,
+        delay: const Duration(milliseconds: 350),
+        hapticFeedbackOnStart: false,
+        maxSimultaneousDrags: _dragging == null || dragging ? 1 : 0,
+        onDragStarted: () => _dragStart(p),
+        onDragEnd: (_) => _dragEnd(),
+        feedbackOffset: Offset.zero,
+        dragAnchorStrategy: childDragAnchorStrategy,
+        feedback: _DragFeedback(
+          size: size,
+          child: _photoContent(p, i, size, cover: _photos.indexOf(p) == 0, showRemove: false),
+        ),
+        childWhenDragging: SizedBox(
+          width: size,
+          height: size,
+          child: CustomPaint(
+            foregroundPainter: _DashedRRect(color: tk.acc, radius: 12),
+            child: Container(decoration: BoxDecoration(color: tk.soft, borderRadius: BorderRadius.circular(12))),
+          ),
+        ),
+        child: Semantics(
+          label: i == 0 ? 'Fotografia ${i + 1}, copertă' : 'Fotografia ${i + 1}',
+          hint: 'Ține apăsat și trage pentru a schimba ordinea',
+          child: GestureDetector(
+            key: ValueKey('photo-$id'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _photoMenu(_photos.indexOf(p)),
+            child: _photoContent(p, i, size, cover: i == 0, showRemove: true),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _photoContent(_Photo p, int i, double size, {required bool cover, required bool showRemove}) {
+    final tk = context.tk;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(children: [
+        Positioned.fill(child: ListingPhoto(url: p.remote?.url, localPath: p.file?.path, seed: p.remote?.id ?? i, radius: 12)),
+        if (cover)
+          Positioned(
+            left: 4,
+            bottom: 4,
+            child: Tag('Copertă', bg: tk.surf, fg: tk.ink, fontSize: 10, padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1)),
+          ),
+        if (showRemove)
           Positioned(
             top: 4,
             right: 4,
             child: Tap(
-              onTap: () => _removePhoto(i),
+              onTap: () => _removePhoto(_photos.indexOf(p)),
               semanticLabel: 'Elimină fotografia',
               child: Container(
                 width: 22,
@@ -805,7 +941,33 @@ class _PublishScreenState extends ConsumerState<PublishScreen> {
               ),
             ),
           ),
-        ]),
+      ]),
+    );
+  }
+}
+
+/// Fotografia „ridicată” în timpul tragerii: ușor mărită, cu umbră.
+class _DragFeedback extends StatelessWidget {
+  const _DragFeedback({required this.size, required this.child});
+  final double size;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final tk = context.tk;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 1, end: 1.1),
+      duration: const Duration(milliseconds: 140),
+      curve: Curves.easeOut,
+      builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [BoxShadow(color: tk.shadow.withValues(alpha: tk.isDark ? 0.5 : 0.28), blurRadius: 18, offset: const Offset(0, 8))],
+        ),
+        child: Opacity(opacity: 0.95, child: child),
       ),
     );
   }

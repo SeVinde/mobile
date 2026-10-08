@@ -8,13 +8,16 @@ import '../../home/presentation/home_screen.dart';
 
 /// Schelet comun pentru Login / Înregistrare / Parolă uitată.
 class AuthLayout extends StatelessWidget {
-  const AuthLayout({super.key, required this.title, this.subtitle, required this.children, this.back = false});
+  const AuthLayout({super.key, required this.title, this.subtitle, required this.children, this.back = false, this.onClose});
   final String title;
   final String? subtitle;
   final List<Widget> children;
 
   /// `true` → săgeată înapoi; `false` → × (închide fluxul).
   final bool back;
+
+  /// Acțiunea butonului din stânga sus (implicit: înapoi / acasă).
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +31,7 @@ class AuthLayout extends StatelessWidget {
           child: Row(children: [
             const SizedBox(width: 4),
             Tap(
-              onTap: () => context.canPop() ? context.pop() : context.go('/'),
+              onTap: onClose ?? () => context.canPop() ? context.pop() : context.go('/'),
               semanticLabel: back ? 'Înapoi' : 'Închide',
               child: SizedBox(
                 width: 44,
