@@ -90,9 +90,9 @@ flutter build apk --debug
 flutter build ios --simulator --no-codesign
 ```
 
-HTTP fără TLS: build-urile Android debug/profile îl permit oriunde; release-ul doar către serverul
-`162.55.47.131` (`android/app/src/main/res/xml/network_security_config.xml`). iOS are încă
-`NSAllowsArbitraryLoads`. De restrâns după ce API-ul are HTTPS.
+HTTP fără TLS: build-urile Android debug/profile îl permit oriunde (pentru API-ul local); release-ul acceptă doar
+HTTPS (`android/app/src/main/res/xml/network_security_config.xml`) — producția e `https://sevinde.krakiun.com`.
+iOS are încă `NSAllowsArbitraryLoads` (pentru dezvoltare); de restrâns înainte de App Store.
 
 ### Conturi demo (seed backend)
 
@@ -141,7 +141,7 @@ docs/images/                capturile de ecran din acest README
 | pull request | analiză + teste + build de verificare |
 | manual | Actions → Android → Run workflow |
 
-`versionCode` = numărul rulării. API-ul folosit: variabila de repo `API_BASE_URL`, implicit `http://162.55.47.131`.
+`versionCode` = numărul rulării. API-ul folosit: variabila de repo `API_BASE_URL`, implicit `https://sevinde.krakiun.com`.
 
 ### Semnare
 

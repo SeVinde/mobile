@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 45
     env:
       # Variabila de repo API_BASE_URL (Settings → Variables) are prioritate; altfel serverul de producție.
-      API_BASE_URL: ${{ vars.API_BASE_URL || 'http://162.55.47.131' }}
+      API_BASE_URL: ${{ vars.API_BASE_URL || 'https://sevinde.krakiun.com' }}
     steps:
       - uses: actions/checkout@v4
 
