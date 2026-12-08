@@ -1,12 +1,15 @@
 # SeVinde – aplicația mobilă (Flutter)
 
-Aplicația de anunțuri SeVinde pentru Android și iOS. UI-ul reproduce designul
-„Runda 3: verde, modernizat” din `../design/TarabaModern.dc.html`; contractul API este în `../docs/SPEC.md` §3.
+[![Android](https://github.com/SeVinde/sevinde-mobile/actions/workflows/android.yml/badge.svg)](https://github.com/SeVinde/sevinde-mobile/actions/workflows/android.yml)
+
+Aplicația de anunțuri SeVinde pentru Android și iOS (designul „Runda 3: verde, modernizat”).
+API-ul și panoul de administrare sunt în [SeVinde/sevinde-backend](https://github.com/SeVinde/sevinde-backend).
+
+**Descarcă ultimul APK:** [Releases → latest](https://github.com/SeVinde/sevinde-mobile/releases/tag/latest)
 
 ## Rulare
 
 ```bash
-cd mobile
 flutter pub get
 # backend local (implicit http://localhost:8080)
 flutter run --dart-define=API_BASE_URL=http://localhost:8080
@@ -27,10 +30,37 @@ flutter build apk --debug
 flutter build ios --simulator --no-codesign
 ```
 
-HTTP fără TLS este permis în dev (Android `usesCleartextTraffic`, iOS `NSAllowsArbitraryLoads`) –
-de restrâns înainte de publicarea în magazine.
+HTTP fără TLS: build-urile Android debug/profile îl permit oriunde; release-ul doar către serverul
+`162.55.47.131` (`android/app/src/main/res/xml/network_security_config.xml`). iOS are încă
+`NSAllowsArbitraryLoads`. De restrâns după ce API-ul are HTTPS.
 
-## Conturi demo (seed backend, SPEC §4)
+## Build automat Android (GitHub Actions)
+
+`.github/workflows/android.yml` rulează analiza, testele și construiește APK-ul release:
+
+| Eveniment | Rezultat |
+|---|---|
+| push pe `main` | APK semnat, publicat ca pre-release [`latest`](https://github.com/SeVinde/sevinde-mobile/releases/tag/latest) |
+| tag `v1.2.0` | release `v1.2.0` cu APK-ul (versionName = 1.2.0) |
+| pull request | analiză + teste + build de verificare |
+| manual | Actions → Android → Run workflow |
+
+`versionCode` = numărul rulării. API-ul folosit: variabila de repo `API_BASE_URL`, implicit `http://162.55.47.131`.
+
+Semnarea folosește secretele repo-ului `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Local, același keystore se configurează cu
+`android/key.properties` (ignorat de git):
+
+```properties
+storeFile=/cale/absolută/sevinde-release.jks
+storePassword=…
+keyAlias=sevinde
+keyPassword=…
+```
+
+Fără `key.properties`, `flutter build apk --release` semnează cu cheia de debug.
+
+## Conturi demo (seed backend)
 
 | Rol   | E-mail              | Parolă      |
 |-------|---------------------|-------------|

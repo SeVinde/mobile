@@ -1,0 +1,122 @@
+name: Android
+
+# Build automat al APK-ului Android:
+#  - push pe main  → APK semnat, publicat ca pre-release „latest” (link stabil) + artefact
+#  - tag v*        → release cu versiunea din tag (ex. v1.2.0 → versionName 1.2.0)
+#  - pull request  → analiză, teste și build de verificare (fără semnare, fără release)
+#  - manual        → Actions → Android → Run workflow
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Variabila de repo API_BASE_URL (Settings → Variables) are prioritate; altfel serverul de producție.
+      API_BASE_URL: ${{ vars.API_BASE_URL || 'http://162.55.47.131' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.6"
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Analiză
+        run: flutter analyze --fatal-infos
+
+      - name: Teste
+        run: flutter test
+
+      - name: Cheia de semnare
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::warning::Lipsește secretul ANDROID_KEYSTORE_BASE64 – APK-ul va fi semnat cu cheia de debug."
+            exit 0
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release.jks
+          {
+            echo "storeFile=app/release.jks"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > android/key.properties
+
+      - name: Versiune
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            name="${GITHUB_REF_NAME#v}"
+          else
+            name="$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*([^+]+).*/\1/')"
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "file=sevinde-$name-${{ github.run_number }}.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK release
+        run: |
+          flutter build apk --release \
+            --build-name="${{ steps.version.outputs.name }}" \
+            --build-number="${{ github.run_number }}" \
+            --dart-define=API_BASE_URL="$API_BASE_URL"
+          mv build/app/outputs/flutter-apk/app-release.apk "${{ steps.version.outputs.file }}"
+          ls -lh "${{ steps.version.outputs.file }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sevinde-apk
+          path: ${{ steps.version.outputs.file }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Pre-release „latest”
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK: ${{ steps.version.outputs.file }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest "$APK" \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Ultimul build (main) – ${{ steps.version.outputs.name }} (${{ github.run_number }})" \
+            --notes "APK construit automat din commit-ul ${GITHUB_SHA::7}. API: $API_BASE_URL"
+
+      - name: Release pentru tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK: ${{ steps.version.outputs.file }}
+        run: gh release create "$GITHUB_REF_NAME" "$APK" --title "SeVinde $GITHUB_REF_NAME" --generate-notes

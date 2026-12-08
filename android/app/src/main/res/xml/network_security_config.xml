@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Implicit doar HTTPS. Excepție: serverul SeVinde, care încă servește API-ul prin HTTP (fără domeniu/TLS).
+     De scos după ce API-ul are HTTPS (ex. sevinde-api.krakiun.com). Debug/profile permit HTTP oriunde
+     (usesCleartextTraffic din manifestele lor). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">162.55.47.131</domain>
+    </domain-config>
+</network-security-config>
