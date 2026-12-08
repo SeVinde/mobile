@@ -1,11 +1,11 @@
 # SeVinde – aplicația mobilă (Flutter)
 
-[![Android](https://github.com/SeVinde/sevinde-mobile/actions/workflows/android.yml/badge.svg)](https://github.com/SeVinde/sevinde-mobile/actions/workflows/android.yml)
+[![Android](https://github.com/SeVinde/mobile/actions/workflows/android.yml/badge.svg)](https://github.com/SeVinde/mobile/actions/workflows/android.yml)
 
 Aplicația de anunțuri SeVinde pentru Android și iOS (designul „Runda 3: verde, modernizat”).
-API-ul și panoul de administrare sunt în [SeVinde/sevinde-backend](https://github.com/SeVinde/sevinde-backend).
+API-ul și panoul de administrare sunt în [SeVinde/backend](https://github.com/SeVinde/backend).
 
-**Descarcă ultimul APK:** [Releases → latest](https://github.com/SeVinde/sevinde-mobile/releases/tag/latest)
+**Descarcă ultimul APK:** [Releases → latest](https://github.com/SeVinde/mobile/releases/tag/latest)
 
 ## Rulare
 
@@ -40,7 +40,7 @@ HTTP fără TLS: build-urile Android debug/profile îl permit oriunde; release-u
 
 | Eveniment | Rezultat |
 |---|---|
-| push pe `main` | APK semnat, publicat ca pre-release [`latest`](https://github.com/SeVinde/sevinde-mobile/releases/tag/latest) |
+| push pe `main` | APK semnat, publicat ca pre-release [`latest`](https://github.com/SeVinde/mobile/releases/tag/latest) |
 | tag `v1.2.0` | release `v1.2.0` cu APK-ul (versionName = 1.2.0) |
 | pull request | analiză + teste + build de verificare |
 | manual | Actions → Android → Run workflow |
