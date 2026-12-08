@@ -6,7 +6,8 @@ const projectLicense = 'AGPL-3.0';
 
 /// Mențiunea de atribuire cerută de NOTICE (secțiunea 7(b)); se păstrează cu tot cu link.
 const attributionText = 'Bazat pe SeVinde';
-const attributionUrl = 'https://github.com/SeVinde';
+const attributionUrl = 'https://sevinde.app';
+const attributionHost = 'sevinde.app';
 
 /// Codul sursă al aplicației mobile (AGPL-3.0, secțiunea 13).
 const sourceCodeUrl = 'https://github.com/SeVinde/mobile';

@@ -52,11 +52,16 @@ class _CaptchaScreenState extends State<CaptchaScreen> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..addJavaScriptChannel('Captcha', onMessageReceived: (m) => _finish(m.message))
       ..setNavigationDelegate(NavigationDelegate(
-        // Linkurile din subsolul paginii („Bazat pe SeVinde”, cod sursă) se deschid
-        // în browser, nu în locul verificării.
+        // Linkurile din subsolul paginii („Bazat pe SeVinde” → sevinde.app, cod sursă →
+        // github.com) se deschid în browser, nu în locul verificării.
         onNavigationRequest: (r) {
-          if (!r.isMainFrame || !r.url.startsWith('https://github.com/')) return NavigationDecision.navigate;
-          launchUrl(Uri.parse(r.url), mode: LaunchMode.externalApplication).catchError((_) => false);
+          final uri = Uri.tryParse(r.url);
+          final external = r.isMainFrame &&
+              !r.url.startsWith(captchaPageUrl) &&
+              uri != null &&
+              const {'github.com', 'sevinde.app', 'www.sevinde.app'}.contains(uri.host);
+          if (!external) return NavigationDecision.navigate;
+          launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false);
           return NavigationDecision.prevent;
         },
         onPageStarted: (_) => mounted ? setState(() => _loading = true) : null,

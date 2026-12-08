@@ -112,7 +112,7 @@ void main() {
       await tester.scrollUntilVisible(find.text('Deconectare'), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text('Deconectare'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Bazat pe SeVinde'), 200, scrollable: find.byType(Scrollable).first);
-      expect(find.text('github.com/SeVinde'), findsOneWidget);
+      expect(find.text('sevinde.app'), findsOneWidget);
       expect(find.text('Cod sursă (AGPL-3.0)'), findsOneWidget);
       await unmount(tester);
     });

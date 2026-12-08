@@ -197,7 +197,7 @@ class AccountScreen extends ConsumerWidget {
                 settingsRow('Despre SeVinde', onTap: () => context.push('/pages/${PageSlugs.about}'), trailing: chevron),
                 settingsRow(attributionText,
                     onTap: () => openContentLink(context, attributionUrl),
-                    trailing: linkValue('github.com/SeVinde', key: const Key('attribution-link'))),
+                    trailing: linkValue(attributionHost, key: const Key('attribution-link'))),
                 settingsRow('Cod sursă ($projectLicense)',
                     onTap: () => openContentLink(context, sourceCodeUrl),
                     trailing: linkValue('SeVinde/mobile', key: const Key('source-link'))),
