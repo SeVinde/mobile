@@ -184,6 +184,12 @@ void main() {
     expect(find.text('Politica de confidențialitate'), findsOneWidget);
     expect(find.text('Despre SeVinde'), findsOneWidget);
     expect(find.text('1.0.0 (1)'), findsOneWidget);
+    // Atribuirea cerută de NOTICE (AGPL-3.0, secțiunea 7(b)) + codul sursă.
+    expect(find.text('Bazat pe SeVinde'), findsOneWidget);
+    expect(find.byKey(const Key('attribution-link')), findsOneWidget);
+    expect(find.text('Cod sursă (AGPL-3.0)'), findsOneWidget);
+    expect(find.text('SeVinde/mobile'), findsOneWidget);
+    expect(find.text('Licențe'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 31));
   });

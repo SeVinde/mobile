@@ -104,3 +104,24 @@ Fontul Geist / Geist Mono vine prin `google_fonts` (descărcat la prima rulare, 
 Sursele sunt în `assets/branding/` (generate cu `python3 tool/gen_branding.py <Geist-Bold.ttf>`, Pillow).
 După modificare: `dart run flutter_launcher_icons` (config `flutter_launcher_icons.yaml`) și
 `dart run flutter_native_splash:create` (config `flutter_native_splash.yaml`).
+
+## Licență
+
+SeVinde este software liber, publicat sub [GNU Affero General Public License v3.0](LICENSE)
+(`AGPL-3.0-only`), cu termeni suplimentari conform secțiunii 7(b) — vezi [NOTICE](NOTICE):
+
+- **Atribuire.** Copiile și versiunile modificate păstrează în codul sursă și în documentație mențiunea
+  „Bazat pe SeVinde — https://github.com/SeVinde”, inclusiv linkul.
+- **Atribuire în interfață.** Orice versiune cu interfață pentru utilizatori (inclusiv folosită de la
+  distanță, prin rețea) afișează mențiunea, cu link funcțional, într-un loc ușor accesibil (ecran „Despre”,
+  pagină de informații legale sau subsol).
+- **Cod sursă.** Cine modifică programul și îl oferă utilizatorilor prin rețea le pune la dispoziție
+  gratuit codul sursă complet al versiunii modificate, sub aceeași licență (secțiunea 13).
+
+Acesta e doar un rezumat; textul în engleză din [NOTICE](NOTICE) și [LICENSE](LICENSE) prevalează.
+
+În aplicație, mențiunea apare în **Cont → Despre**: „Bazat pe SeVinde” (link spre
+[github.com/SeVinde](https://github.com/SeVinde)), „Cod sursă (AGPL-3.0)” (link spre acest repo) și
+„Licențe” (textul NOTICE + AGPL-3.0 alături de licențele dependențelor).
+
+**Bazat pe SeVinde — [https://github.com/SeVinde](https://github.com/SeVinde)**

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/licenses.dart';
 import '../../../app/shell.dart';
 import '../../../app/theme.dart';
 import '../../../app/tokens.dart';
@@ -12,6 +13,7 @@ import '../../../core/ui/widgets.dart';
 import '../../listing/presentation/listing_screen.dart';
 import '../../notifications/data/notifications_repository.dart';
 import '../../pages/data/pages_repository.dart';
+import '../../pages/presentation/page_screen.dart';
 import '../../search/data/saved_searches_repository.dart';
 import '../data/account_repository.dart';
 import 'email_verify_card.dart';
@@ -85,6 +87,14 @@ class AccountScreen extends ConsumerWidget {
         );
 
     final chevron = SvgIcon(Ic.chevronRight, size: 14, strokeWidth: 2, color: tk.mute);
+    final version = ref.watch(appVersionProvider).value;
+
+    // Link extern (atribuire / cod sursă): text în culoarea accentului + chevron.
+    Widget linkValue(String text, {Key? key}) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(text, key: key, style: TextStyle(fontSize: 13, color: tk.acc, fontWeight: FontWeight.w500)),
+          const SizedBox(width: 8),
+          chevron,
+        ]);
 
     return Scaffold(
       backgroundColor: tk.bg,
@@ -185,8 +195,23 @@ class AccountScreen extends ConsumerWidget {
                 settingsRow('Termeni și condiții', onTap: () => context.push('/pages/${PageSlugs.terms}'), trailing: chevron),
                 settingsRow('Politica de confidențialitate', onTap: () => context.push('/pages/${PageSlugs.privacy}'), trailing: chevron),
                 settingsRow('Despre SeVinde', onTap: () => context.push('/pages/${PageSlugs.about}'), trailing: chevron),
+                settingsRow(attributionText,
+                    onTap: () => openContentLink(context, attributionUrl),
+                    trailing: linkValue('github.com/SeVinde', key: const Key('attribution-link'))),
+                settingsRow('Cod sursă ($projectLicense)',
+                    onTap: () => openContentLink(context, sourceCodeUrl),
+                    trailing: linkValue('SeVinde/mobile', key: const Key('source-link'))),
+                settingsRow('Licențe',
+                    onTap: () => showLicensePage(
+                          context: context,
+                          applicationName: 'SeVinde',
+                          applicationVersion: version,
+                          applicationLegalese: '$attributionText — $attributionUrl\n'
+                              'Licență $projectLicense · cod sursă: $sourceCodeUrl',
+                        ),
+                    trailing: chevron),
                 settingsRow('Versiune',
-                    trailing: Text(ref.watch(appVersionProvider).value ?? '–',
+                    trailing: Text(version ?? '–',
                         key: const Key('app-version'),
                         style: TextStyle(fontFamily: tk.monoFontFamily, fontSize: 12, color: tk.mute))),
               ]),

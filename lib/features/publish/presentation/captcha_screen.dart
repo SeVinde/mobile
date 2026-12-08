@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../app/config.dart';
@@ -51,6 +52,13 @@ class _CaptchaScreenState extends State<CaptchaScreen> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..addJavaScriptChannel('Captcha', onMessageReceived: (m) => _finish(m.message))
       ..setNavigationDelegate(NavigationDelegate(
+        // Linkurile din subsolul paginii („Bazat pe SeVinde”, cod sursă) se deschid
+        // în browser, nu în locul verificării.
+        onNavigationRequest: (r) {
+          if (!r.isMainFrame || !r.url.startsWith('https://github.com/')) return NavigationDecision.navigate;
+          launchUrl(Uri.parse(r.url), mode: LaunchMode.externalApplication).catchError((_) => false);
+          return NavigationDecision.prevent;
+        },
         onPageStarted: (_) => mounted ? setState(() => _loading = true) : null,
         onPageFinished: (_) => mounted ? setState(() => _loading = false) : null,
         onWebResourceError: (e) {
